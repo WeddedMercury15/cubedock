@@ -1,0 +1,246 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useParams } from "@tanstack/react-router"
+import { BotIcon, PlusIcon, RefreshCwIcon, SendIcon, UserIcon } from "lucide-react"
+
+import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
+import { useI18n } from "@/i18n"
+import { aiApi, type AIMessage } from "@/lib/api/ai"
+import { cn } from "@/lib/utils"
+
+function messageText(message: AIMessage) {
+  if (typeof message.content === "string") {
+    return message.content
+  }
+  if (Array.isArray(message.blocks)) {
+    return message.blocks
+      .map((block) => block.text ?? block.output ?? block.message ?? "")
+      .filter(Boolean)
+      .join("\n")
+  }
+  if (Array.isArray(message.content)) {
+    return message.content
+      .map((item) =>
+        typeof item === "string"
+          ? item
+          : typeof (item as { text?: string })?.text === "string"
+            ? (item as { text: string }).text
+            : ""
+      )
+      .filter(Boolean)
+      .join("\n")
+  }
+  return message.text ?? ""
+}
+
+export function ServerAiPage() {
+  const { t } = useI18n()
+  const params = useParams({ strict: false }) as { uuid?: string }
+  const uuid = params.uuid ?? ""
+  const queryClient = useQueryClient()
+  const [sessionId, setSessionId] = useState("")
+  const [input, setInput] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  const sessions = useQuery({
+    queryKey: ["server", uuid, "ai", "sessions"],
+    queryFn: () => aiApi.sessions(uuid),
+    enabled: Boolean(uuid),
+  })
+
+  const rows = sessions.data?.results ?? []
+
+  useEffect(() => {
+    if (!sessionId && rows.length > 0) {
+      setSessionId(rows[0].id)
+    }
+  }, [rows, sessionId])
+
+  const messages = useQuery({
+    queryKey: ["server", uuid, "ai", "messages", sessionId],
+    queryFn: () => aiApi.messages(uuid, sessionId),
+    enabled: Boolean(uuid && sessionId),
+    refetchInterval: sessionId ? 4000 : false,
+  })
+
+  const create = useMutation({
+    mutationFn: () => aiApi.createSession(uuid),
+    onSuccess: (data) => {
+      const created = (data as { id?: string }).id
+      setError(null)
+      void queryClient.invalidateQueries({
+        queryKey: ["server", uuid, "ai", "sessions"],
+      })
+      if (created) {
+        setSessionId(created)
+      }
+    },
+    onError: (cause) =>
+      setError(cause instanceof Error ? cause.message : t("error.generic")),
+  })
+
+  const send = useMutation({
+    mutationFn: (content: string) =>
+      aiApi.sendMessage(uuid, sessionId, content),
+    onSuccess: () => {
+      setInput("")
+      setError(null)
+      void messages.refetch()
+    },
+    onError: (cause) =>
+      setError(cause instanceof Error ? cause.message : t("error.generic")),
+  })
+
+  const list = useMemo(() => messages.data ?? [], [messages.data])
+
+  useEffect(() => {
+    const element = scrollRef.current
+    if (element) {
+      element.scrollTop = element.scrollHeight
+    }
+  }, [list.length])
+
+  function submit() {
+    const content = input.trim()
+    if (!content || !sessionId) {
+      return
+    }
+    send.mutate(content)
+  }
+
+  return (
+    <div className="flex h-[calc(100vh-10rem)] flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-heading text-xl font-semibold tracking-tight">
+            {t("server.ai.title")}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {t("server.ai.description")}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {rows.length > 0 && (
+            <select
+              value={sessionId}
+              className="h-8 max-w-56 rounded-lg border border-input bg-transparent px-2 text-sm"
+              onChange={(event) => setSessionId(event.target.value)}
+            >
+              {rows.map((session) => (
+                <option key={session.id} value={session.id}>
+                  {session.title ?? session.summary ?? session.id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={sessions.isFetching}
+            onClick={() => void sessions.refetch()}
+          >
+            {sessions.isFetching ? <Spinner /> : <RefreshCwIcon />}
+            {t("common.refresh")}
+          </Button>
+          <Button size="sm" disabled={create.isPending} onClick={() => create.mutate()}>
+            {create.isPending ? <Spinner /> : <PlusIcon />}
+            {t("server.ai.newSession")}
+          </Button>
+        </div>
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto rounded-lg border p-4"
+      >
+        {sessions.isLoading || (sessionId && messages.isLoading) ? (
+          <LoadingState />
+        ) : !sessionId ? (
+          <EmptyState title={t("server.ai.empty")} />
+        ) : messages.isError ? (
+          <ErrorState
+            message={
+              messages.error instanceof Error
+                ? messages.error.message
+                : undefined
+            }
+            onRetry={() => void messages.refetch()}
+          />
+        ) : list.length === 0 ? (
+          <EmptyState title={t("server.ai.emptyMessages")} />
+        ) : (
+          <div className="flex flex-col gap-4">
+            {list.map((message, index) => {
+              const isUser = message.role === "user"
+              const text = messageText(message)
+              if (!text) {
+                return null
+              }
+              return (
+                <div
+                  key={message.id ?? index}
+                  className={cn(
+                    "flex gap-2",
+                    isUser ? "flex-row-reverse" : "flex-row"
+                  )}
+                >
+                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+                    {isUser ? (
+                      <UserIcon className="size-4" />
+                    ) : (
+                      <BotIcon className="size-4" />
+                    )}
+                  </div>
+                  <div
+                    className={cn(
+                      "max-w-[80%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap",
+                      isUser
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted"
+                    )}
+                  >
+                    {text}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-end gap-2">
+        <textarea
+          value={input}
+          rows={2}
+          placeholder={t("server.ai.placeholder")}
+          className="min-h-16 flex-1 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault()
+              submit()
+            }
+          }}
+        />
+        <Button
+          size="icon"
+          aria-label={t("server.ai.send")}
+          disabled={!input.trim() || !sessionId || send.isPending}
+          onClick={submit}
+        >
+          {send.isPending ? <Spinner /> : <SendIcon />}
+        </Button>
+      </div>
+    </div>
+  )
+}

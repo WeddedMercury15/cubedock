@@ -504,6 +504,75 @@
       "success":
         "Reinstall queued. Check the installation progress shortly."
     },
+    "databases": {
+      "title": "Databases",
+      "description": "Create and manage MySQL databases for the server.",
+      "create": "New database",
+      "createTitle": "New database",
+      "createDescription": "Enter a database name.",
+      "namePlaceholder": "Database name",
+      "name": "Database",
+      "username": "Username",
+      "host": "Host",
+      "copy": "Copy connection info",
+      "resetPassword": "Reset password",
+      "resetTitle": "Reset database password",
+      "resetDescription": "Reset the password for {name}?",
+      "delete": "Delete",
+      "deleteTitle": "Delete database",
+      "deleteDescription": "Delete {name}? This cannot be undone.",
+      "empty": "No databases yet.",
+      "address": "Address",
+      "limit": "{count} / {max} databases",
+      "disabledTitle": "Database service is off",
+      "disabledHint":
+        "Enable it to create MySQL databases for this server.",
+      "enable": "Enable database service",
+      "disable": "Disable database service"
+    },
+    "players": {
+      "title": "Players",
+      "description": "Review players found in the server world.",
+      "searchPlaceholder": "Search players…",
+      "empty": "No player data yet.",
+      "online": "Online",
+      "detailHint": "Player details",
+      "world": "World",
+      "gamemode": "Game mode",
+      "level": "Level",
+      "lastSeen": "Last seen"
+    },
+    "plugins": {
+      "title": "Plugins",
+      "description": "Install and manage server plugins or mods.",
+      "installed": "Installed",
+      "installedHint": "Plugins currently installed on this server.",
+      "emptyInstalled": "No plugins installed yet.",
+      "name": "Name",
+      "version": "Version",
+      "status": "Status",
+      "update": "Update",
+      "remove": "Remove",
+      "catalog": "Plugin catalog",
+      "catalogHint": "Search and install compatible plugins.",
+      "searchPlaceholder": "Search plugins…",
+      "emptyCatalog": "No matching plugins found.",
+      "install": "Install",
+      "installTitle": "Install plugin",
+      "installDescription": "Install {name}?",
+      "removeTitle": "Remove plugin",
+      "removeDescription": "Remove {name}?"
+    },
+    "ai": {
+      "title": "AI assistant",
+      "description":
+        "Handle installation, configuration and troubleshooting in natural language.",
+      "newSession": "New session",
+      "empty": "No AI sessions yet. Create one to get started.",
+      "emptyMessages": "Send a message to start the conversation.",
+      "placeholder": "Describe your issue or what you want to do…",
+      "send": "Send"
+    },
     "network": {
       "title": "Network",
       "description": "Manage port allocations and addresses.",
@@ -592,5 +661,10 @@
     "title": "Page not found",
     "description": "The page may have been removed, or the link is incorrect.",
     "action": "Back home"
+  },
+  "desktop": {
+    "title": "Desktop mode",
+    "exit": "Exit desktop",
+    "noServers": "No servers yet."
   }
 }

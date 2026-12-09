@@ -4,6 +4,7 @@ import {
   BellIcon,
   LayoutDashboardIcon,
   LifeBuoyIcon,
+  MonitorIcon,
   ReceiptIcon,
   ServerIcon,
   UserIcon,
@@ -12,6 +13,7 @@ import {
 import { LanguageSwitcher } from "@/components/language-switcher"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { UserMenu } from "@/components/user-menu"
+import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
   Sidebar,
@@ -139,6 +141,14 @@ export function AppLayout() {
           <Separator orientation="vertical" className="h-5" />
           <span className="truncate text-sm font-medium">{title}</span>
           <div className="ml-auto flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("desktop.title")}
+              render={<Link to="/desktop" />}
+            >
+              <MonitorIcon />
+            </Button>
             <LanguageSwitcher />
             <ThemeToggle />
             <UserMenu />

@@ -231,6 +231,57 @@ export type ReinstallPayload = {
   reason?: string
 }
 
+export type PluginCatalogItem = {
+  id: string
+  slug: string
+  source: string
+  name?: string
+  nameZh?: string
+  description?: string
+  descriptionZh?: string
+  iconUrl?: string
+  version?: string
+  supportedVersions?: string[]
+  compatibility?: string
+  projectUrl?: string
+  itemType?: string
+  gameTypeSlug?: string
+}
+
+export type PluginCatalogResponse = {
+  results: PluginCatalogItem[]
+  count: number
+  limit?: number
+  offset?: number
+  totals?: Record<string, number>
+}
+
+export type PluginInstall = {
+  id: string
+  pluginName?: string
+  name?: string
+  slug?: string
+  source?: string
+  installedVersion?: string
+  version?: string
+  status?: string
+  iconUrl?: string
+}
+
+export type PluginInstallListResponse = {
+  results: PluginInstall[]
+  count: number
+  limit?: number
+  offset?: number
+}
+
+export type PluginUpdatesResponse = {
+  updates?: {
+    pluginInstallId: string
+    latestVersion?: string
+  }[]
+}
+
 export type ServerStatus =
   | "running"
   | "stopped"

@@ -22,6 +22,7 @@ import { ForgotPasswordPage } from "@/pages/auth/forgot-password"
 import { LoginPage } from "@/pages/auth/login"
 import { RegisterPage } from "@/pages/auth/register"
 import { NotFoundPage } from "@/pages/not-found"
+import { DesktopPage } from "@/pages/desktop"
 import { GamesPage } from "@/pages/public/games"
 import { HelpArticlePage } from "@/pages/public/help-article"
 import { HelpPage } from "@/pages/public/help"
@@ -30,12 +31,16 @@ import { LegalPage } from "@/pages/public/legal"
 import { PricingPage } from "@/pages/public/pricing"
 import { StatusPage } from "@/pages/public/status"
 import { ServerActivityPage } from "@/pages/server/activity"
+import { ServerAiPage } from "@/pages/server/ai"
 import { ServerBackupsPage } from "@/pages/server/backups"
 import { ServerConsolePage } from "@/pages/server/console"
+import { ServerDatabasesPage } from "@/pages/server/databases"
 import { ServerFilesPage } from "@/pages/server/files"
 import { ServerMetricsPage } from "@/pages/server/metrics"
 import { ServerNetworkPage } from "@/pages/server/network"
 import { ServerOverviewPage } from "@/pages/server/overview"
+import { ServerPlayersPage } from "@/pages/server/players"
+import { ServerPluginsPage } from "@/pages/server/plugins"
 import { ServerReinstallPage } from "@/pages/server/reinstall"
 import { ServerSchedulesPage } from "@/pages/server/schedules"
 import { ServerSettingsPage } from "@/pages/server/settings"
@@ -199,6 +204,13 @@ const serverLayoutRoute = createRoute({
   beforeLoad: requireAuth,
 })
 
+const desktopRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/desktop",
+  component: DesktopPage,
+  beforeLoad: requireAuth,
+})
+
 const serverIndexRoute = createRoute({
   getParentRoute: () => serverLayoutRoute,
   path: "/",
@@ -277,6 +289,30 @@ const serverReinstallRoute = createRoute({
   component: ServerReinstallPage,
 })
 
+const serverDatabasesRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/databases",
+  component: ServerDatabasesPage,
+})
+
+const serverPlayersRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/players",
+  component: ServerPlayersPage,
+})
+
+const serverPluginsRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/plugins",
+  component: ServerPluginsPage,
+})
+
+const serverAiRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/ai",
+  component: ServerAiPage,
+})
+
 const routeTree = rootRoute.addChildren([
   publicLayoutRoute.addChildren([
     homeRoute,
@@ -314,7 +350,12 @@ const routeTree = rootRoute.addChildren([
     serverSnapshotsRoute,
     serverSchedulesRoute,
     serverReinstallRoute,
+    serverDatabasesRoute,
+    serverPlayersRoute,
+    serverPluginsRoute,
+    serverAiRoute,
   ]),
+  desktopRoute,
 ])
 
 export const router = createRouter({
