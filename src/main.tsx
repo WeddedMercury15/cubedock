@@ -1,14 +1,22 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
+import { QueryClientProvider } from "@tanstack/react-query"
+import { RouterProvider } from "@tanstack/react-router"
+
+import { ThemeProvider } from "@/components/theme-provider"
+import { I18nProvider } from "@/i18n"
+import { queryClient, router } from "@/router"
 
 import "./index.css"
-import App from "./App.tsx"
-import { ThemeProvider } from "@/components/theme-provider.tsx"
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ThemeProvider>
-      <App />
+    <ThemeProvider defaultTheme="system">
+      <I18nProvider>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nProvider>
     </ThemeProvider>
   </StrictMode>
 )

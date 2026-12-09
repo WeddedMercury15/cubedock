@@ -1,0 +1,235 @@
+import { QueryClient } from "@tanstack/react-query"
+import {
+  Outlet,
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  redirect,
+} from "@tanstack/react-router"
+import { z } from "zod"
+
+import { AppLayout } from "@/components/app-layout"
+import { AuthLayout } from "@/components/auth-layout"
+import { PublicLayout } from "@/components/public-layout"
+import { ServerLayout } from "@/components/server-layout"
+import { AccountPage } from "@/pages/app/account"
+import { CheckoutPage } from "@/pages/app/checkout"
+import { CreateServerPage } from "@/pages/app/create-server"
+import { ServersPage } from "@/pages/app/servers"
+import { ForgotPasswordPage } from "@/pages/auth/forgot-password"
+import { LoginPage } from "@/pages/auth/login"
+import { RegisterPage } from "@/pages/auth/register"
+import { NotFoundPage } from "@/pages/not-found"
+import { GamesPage } from "@/pages/public/games"
+import { HelpArticlePage } from "@/pages/public/help-article"
+import { HelpPage } from "@/pages/public/help"
+import { HomePage } from "@/pages/public/home"
+import { LegalPage } from "@/pages/public/legal"
+import { PricingPage } from "@/pages/public/pricing"
+import { StatusPage } from "@/pages/public/status"
+import { ServerConsolePage } from "@/pages/server/console"
+import { ServerFilesPage } from "@/pages/server/files"
+import { ServerOverviewPage } from "@/pages/server/overview"
+import { useAuthStore } from "@/stores/auth"
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+    },
+  },
+})
+
+type RouterContext = {
+  queryClient: QueryClient
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: () => <Outlet />,
+  notFoundComponent: NotFoundPage,
+})
+
+function requireAuth() {
+  if (!useAuthStore.getState().session) {
+    throw redirect({
+      to: "/login",
+      search: { redirect: window.location.pathname + window.location.search },
+    })
+  }
+}
+
+const publicLayoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "public",
+  component: PublicLayout,
+})
+
+const homeRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/",
+  component: HomePage,
+})
+
+const gamesRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/games",
+  component: GamesPage,
+})
+
+const pricingRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/pricing",
+  component: PricingPage,
+})
+
+const helpRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/help",
+  component: HelpPage,
+})
+
+const helpArticleRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/help/$slug",
+  component: HelpArticlePage,
+})
+
+const statusRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/status",
+  component: StatusPage,
+})
+
+const legalRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/legal/$slug",
+  component: LegalPage,
+})
+
+const authLayoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "auth",
+  component: AuthLayout,
+})
+
+const loginRoute = createRoute({
+  getParentRoute: () => authLayoutRoute,
+  path: "/login",
+  validateSearch: z.object({ redirect: z.string().optional() }),
+  component: LoginPage,
+})
+
+const registerRoute = createRoute({
+  getParentRoute: () => authLayoutRoute,
+  path: "/register",
+  component: RegisterPage,
+})
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => authLayoutRoute,
+  path: "/forgot-password",
+  component: ForgotPasswordPage,
+})
+
+const appLayoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "app",
+  component: AppLayout,
+  beforeLoad: requireAuth,
+})
+
+const serversRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/servers",
+  component: ServersPage,
+})
+
+const createServerRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/servers/new",
+  validateSearch: z.object({
+    plan: z.string().optional(),
+    game: z.string().optional(),
+  }),
+  component: CreateServerPage,
+})
+
+const accountRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/account",
+  component: AccountPage,
+})
+
+const checkoutRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/checkout/$orderId",
+  component: CheckoutPage,
+})
+
+const serverLayoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/server/$uuid",
+  component: ServerLayout,
+  beforeLoad: requireAuth,
+})
+
+const serverIndexRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/",
+  component: ServerOverviewPage,
+})
+
+const serverConsoleRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/console",
+  component: ServerConsolePage,
+})
+
+const serverFilesRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/files",
+  component: ServerFilesPage,
+})
+
+const routeTree = rootRoute.addChildren([
+  publicLayoutRoute.addChildren([
+    homeRoute,
+    gamesRoute,
+    pricingRoute,
+    helpRoute,
+    helpArticleRoute,
+    statusRoute,
+    legalRoute,
+  ]),
+  authLayoutRoute.addChildren([
+    loginRoute,
+    registerRoute,
+    forgotPasswordRoute,
+  ]),
+  appLayoutRoute.addChildren([
+    serversRoute,
+    createServerRoute,
+    accountRoute,
+    checkoutRoute,
+  ]),
+  serverLayoutRoute.addChildren([
+    serverIndexRoute,
+    serverConsoleRoute,
+    serverFilesRoute,
+  ]),
+])
+
+export const router = createRouter({
+  routeTree,
+  context: { queryClient },
+  defaultPreload: "intent",
+  scrollRestoration: true,
+})
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router
+  }
+}

@@ -1,0 +1,227 @@
+import {
+  clearSession,
+  readSession,
+  writeSession,
+  type Session,
+} from "@/lib/auth-storage"
+
+type QueryValue = string | number | boolean | null | undefined
+
+export type RequestOptions = {
+  method?: "GET" | "POST" | "PATCH" | "DELETE"
+  body?: unknown
+  query?: Record<string, QueryValue>
+  auth?: boolean
+  headers?: Record<string, string>
+  signal?: AbortSignal
+}
+
+export class ApiError extends Error {
+  status: number
+  code?: string
+  detail?: unknown
+  requestId?: string
+
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    detail?: unknown,
+    requestId?: string
+  ) {
+    super(message)
+    this.name = "ApiError"
+    this.status = status
+    this.code = code
+    this.detail = detail
+    this.requestId = requestId
+  }
+}
+
+const BASE_URL = import.meta.env.VITE_API_BASE ?? ""
+
+let refreshPromise: Promise<Session | null> | null = null
+
+export function readLanguage() {
+  try {
+    const stored = localStorage.getItem("ui")
+    return stored && JSON.parse(stored)?.language === "en" ? "en" : "zh-Hans"
+  } catch {
+    return "zh-Hans"
+  }
+}
+
+function buildUrl(path: string, query?: Record<string, QueryValue>) {
+  const url = path.startsWith("http") ? new URL(path) : new URL(BASE_URL + path, window.location.origin)
+
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && value !== "") {
+        url.searchParams.set(key, String(value))
+      }
+    }
+  }
+
+  return url.toString()
+}
+
+function firstFieldError(body: unknown) {
+  if (!body || typeof body !== "object") {
+    return null
+  }
+
+  for (const value of Object.values(body)) {
+    if (Array.isArray(value) && typeof value[0] === "string") {
+      return value[0]
+    }
+    if (typeof value === "string") {
+      return value
+    }
+  }
+
+  return null
+}
+
+async function toApiError(response: Response) {
+  let body: unknown = null
+  try {
+    body = await response.json()
+  } catch {
+    body = null
+  }
+
+  const error = (body as { error?: { code?: string; message?: string; detail?: unknown } })?.error
+  const message =
+    error?.message ??
+    firstFieldError(body) ??
+    response.statusText ??
+    "Request failed"
+
+  return new ApiError(
+    response.status,
+    message,
+    error?.code,
+    error?.detail ?? body,
+    (body as { requestId?: string })?.requestId
+  )
+}
+
+function redirectToLogin() {
+  const { pathname, search } = window.location
+  if (pathname.startsWith("/login")) {
+    return
+  }
+  const redirect = encodeURIComponent(pathname + search)
+  window.location.assign(`/login?redirect=${redirect}`)
+}
+
+async function refreshSession(): Promise<Session | null> {
+  const session = readSession()
+  if (!session?.refreshToken) {
+    return null
+  }
+
+  if (!refreshPromise) {
+    refreshPromise = request<{ access: string; refresh?: string }>(
+      "/api/client/auth/refresh/",
+      {
+        method: "POST",
+        body: { refresh: session.refreshToken },
+        auth: false,
+      }
+    )
+      .then((data) => {
+        const next: Session = {
+          accessToken: data.access,
+          refreshToken: data.refresh ?? session.refreshToken,
+        }
+        writeSession(next)
+        return next
+      })
+      .catch(() => {
+        clearSession()
+        return null
+      })
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+
+  return refreshPromise
+}
+
+async function execute(path: string, options: RequestOptions, token: string | null) {
+  const {
+    method = "GET",
+    body,
+    query,
+    auth = true,
+    headers,
+    signal,
+  } = options
+
+  return fetch(buildUrl(path, query), {
+    method: method === "PATCH" ? "POST" : method,
+    headers: {
+      Accept: "application/json",
+      "Accept-Language": readLanguage(),
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(method === "PATCH" ? { "X-HTTP-Method-Override": "PATCH" } : {}),
+      ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: signal ?? AbortSignal.timeout(30_000),
+  })
+}
+
+export async function request<T>(
+  path: string,
+  options: RequestOptions = {}
+): Promise<T> {
+  const { auth = true } = options
+  const session = auth ? readSession() : null
+  let response = await execute(path, options, session?.accessToken ?? null)
+
+  if (response.status === 401 && auth && !path.includes("/auth/refresh/")) {
+    const refreshed = await refreshSession()
+    if (refreshed) {
+      response = await execute(path, options, refreshed.accessToken)
+    } else {
+      clearSession()
+      redirectToLogin()
+    }
+  }
+
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  const contentType = response.headers.get("content-type") ?? ""
+  if (contentType.includes("application/json")) {
+    return (await response.json()) as T
+  }
+
+  return (await response.text()) as T
+}
+
+export const api = {
+  get: <T>(path: string, options?: Omit<RequestOptions, "method" | "body">) =>
+    request<T>(path, { ...options, method: "GET" }),
+  post: <T>(
+    path: string,
+    body?: unknown,
+    options?: Omit<RequestOptions, "method" | "body">
+  ) => request<T>(path, { ...options, method: "POST", body }),
+  patch: <T>(
+    path: string,
+    body?: unknown,
+    options?: Omit<RequestOptions, "method" | "body">
+  ) => request<T>(path, { ...options, method: "PATCH", body }),
+  delete: <T>(path: string, options?: Omit<RequestOptions, "method" | "body">) =>
+    request<T>(path, { ...options, method: "DELETE" }),
+}

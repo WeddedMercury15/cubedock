@@ -1,0 +1,232 @@
+export type Announcement = {
+  id: string
+  title: string
+  body: string
+  pinned: boolean
+  priority: number
+  createdAt: string
+}
+
+export type SiteInfo = {
+  panelName: string
+  announcements: Announcement[]
+  dataRetentionDays: number
+}
+
+export type StatusLevel =
+  | "operational"
+  | "degraded"
+  | "outage"
+  | "maintenance"
+  | string
+
+export type PublicStatus = {
+  overall: StatusLevel
+  generatedAt: string
+  regions: { name: string; status: StatusLevel }[]
+  components: {
+    name: string
+    label: string
+    status: StatusLevel
+    detail?: string
+    probedAt?: string
+  }[]
+  incidents: {
+    id?: string
+    title?: string
+    status?: string
+    body?: string
+    createdAt?: string
+  }[]
+}
+
+export type CatalogGame = {
+  id: string
+  slug: string
+  name: string
+  description: string
+  iconUrl: string
+  templateCount: number
+  primaryTemplateId: string
+  primaryTemplateSlug: string
+  status: string
+  recommendedPlayers: string
+  useCases: string[]
+}
+
+export type CatalogPlan = {
+  id: string
+  slug: string
+  name: string
+  description: string
+  memoryMb: number
+  diskMb: number
+  cpuPercent: number
+  bandwidthMbps: number
+  priceMonthly: string
+  aiTokenQuota: number
+  recommendedPlayers: string
+  useCases: string[]
+  badge: string
+  isRecommended: boolean
+  comingSoon: boolean
+  cpuTier?: {
+    slug: string
+    name: string
+    vendor?: string
+    cpuModels?: string[]
+    performanceClass?: number
+  }
+}
+
+export type CatalogTemplate = {
+  id: string
+  slug: string
+  name: string
+  description?: string
+  gameType?: string
+  gameTypeSlug?: string
+  gameTypeName?: string
+  interactionMode?: string
+  defaultMemoryMb?: number
+  defaultDiskMb?: number
+}
+
+export type Catalog = {
+  games: CatalogGame[]
+  templates: CatalogTemplate[]
+  plans: CatalogPlan[]
+  defaultGameSlug?: string
+  defaultTemplateSlug?: string
+  recommendedPlanSlug?: string
+}
+
+export type HelpArticleSummary = {
+  id: string
+  slug: string
+  language: string
+  category: string
+  title: string
+  sortOrder: number
+  isPublished: boolean
+  updatedAt: string
+}
+
+export type HelpArticle = HelpArticleSummary & {
+  body: string
+}
+
+export type AuthTokens = {
+  access: string
+  refresh?: string
+}
+
+export type User = {
+  id: string
+  username: string
+  displayName?: string
+  email?: string
+  phone?: string
+  avatarUrl?: string
+  isAdmin?: boolean
+  balance?: string | number
+  currency?: string
+  createdAt?: string
+}
+
+export type ServerStatus =
+  | "running"
+  | "stopped"
+  | "starting"
+  | "stopping"
+  | "suspended"
+  | "installing"
+  | "error"
+  | string
+
+export type ServerSummary = {
+  uuid: string
+  name: string
+  status: ServerStatus
+  game?: string
+  templateName?: string
+  planName?: string
+  memoryMb?: number
+  diskMb?: number
+  cpuPercent?: number
+  address?: string
+  primaryAddress?: string
+  subscriptionSummary?: {
+    expiresAt?: string
+    planName?: string
+  }
+  taskHealth?: {
+    failedCount?: number
+    inProgressCount?: number
+  }
+  owner?: {
+    id: string
+    username: string
+  }
+  createdAt?: string
+}
+
+export type ServerDetail = ServerSummary & {
+  node?: {
+    id?: string
+    name?: string
+  }
+  variables?: Record<string, string>
+}
+
+export type ServerListResponse = {
+  servers: ServerSummary[]
+  total: number
+}
+
+export type ConsoleToken = {
+  token: string
+  expiresAt?: string
+  url?: string
+}
+
+export type CreateServerPayload = {
+  name: string
+  templateId: string
+  planId?: string
+  memoryMb?: number
+  diskMb?: number
+  cpuPercent?: number
+  variables?: Record<string, string>
+}
+
+export type CreateServerResult = {
+  uuid?: string
+  server?: {
+    uuid?: string
+  }
+  orderId?: string
+  id?: string
+  requiresCheckout?: boolean
+}
+
+export type ServerOrder = {
+  id: string
+  status?: string
+  amount?: string | number
+  total?: string | number
+  price?: string | number
+  currency?: string
+  name?: string
+  serverName?: string
+  planName?: string
+  templateName?: string
+  game?: string
+  createdAt?: string
+  server?: {
+    uuid?: string
+  }
+  serverUuid?: string
+}
+
+export type PowerAction = "start" | "stop" | "restart" | "kill"

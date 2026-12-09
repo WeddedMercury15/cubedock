@@ -67,11 +67,11 @@
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --chart-1: oklch(0.62 0.19 256);
+    --chart-2: oklch(0.68 0.15 162);
+    --chart-3: oklch(0.75 0.16 80);
+    --chart-4: oklch(0.62 0.2 300);
+    --chart-5: oklch(0.65 0.21 22);
     --radius: 0.625rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
@@ -102,11 +102,11 @@
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --chart-1: oklch(0.7 0.17 256);
+    --chart-2: oklch(0.75 0.15 162);
+    --chart-3: oklch(0.8 0.16 80);
+    --chart-4: oklch(0.72 0.18 300);
+    --chart-5: oklch(0.72 0.19 22);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -127,4 +127,56 @@
   html {
     @apply font-sans;
     }
+}
+
+@layer components {
+  .markdown {
+    @apply flex flex-col gap-4 text-sm leading-7 text-foreground;
+  }
+  .markdown h1 {
+    @apply font-heading text-2xl font-semibold tracking-tight;
+  }
+  .markdown h2 {
+    @apply mt-4 font-heading text-xl font-semibold tracking-tight;
+  }
+  .markdown h3 {
+    @apply mt-2 font-heading text-base font-semibold;
+  }
+  .markdown a {
+    @apply underline underline-offset-4 hover:text-primary;
+  }
+  .markdown ul {
+    @apply list-disc pl-5;
+  }
+  .markdown ol {
+    @apply list-decimal pl-5;
+  }
+  .markdown li + li {
+    @apply mt-1;
+  }
+  .markdown code {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-xs;
+  }
+  .markdown pre {
+    @apply overflow-x-auto rounded-lg border bg-muted p-4 text-xs;
+  }
+  .markdown pre code {
+    @apply bg-transparent p-0;
+  }
+  .markdown blockquote {
+    @apply border-l-2 pl-4 text-muted-foreground;
+  }
+  .markdown table {
+    @apply w-full border-collapse text-sm;
+  }
+  .markdown th,
+  .markdown td {
+    @apply border px-3 py-2 text-left;
+  }
+  .markdown th {
+    @apply bg-muted font-medium;
+  }
+  .markdown img {
+    @apply rounded-lg border;
+  }
 }
