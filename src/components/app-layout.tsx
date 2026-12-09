@@ -16,6 +16,7 @@ import {
 import { LanguageSwitcher } from "@/components/language-switcher"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { UserMenu } from "@/components/user-menu"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -213,9 +214,9 @@ function AnnouncementBell() {
       >
         <MegaphoneIcon />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-4 text-primary-foreground">
+          <Badge className="absolute -top-1 -right-1 h-3.5 min-w-3.5 rounded-full px-[3px] text-[9px] leading-none ring-2 ring-background">
             {unread > 99 ? "99+" : unread}
-          </span>
+          </Badge>
         )}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -295,9 +296,12 @@ function NotificationBell() {
     >
       <BellIcon />
       {count > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-4 text-white">
+        <Badge
+          variant="destructive"
+          className="absolute -top-1 -right-1 h-3.5 min-w-3.5 rounded-full px-[3px] text-[9px] leading-none ring-2 ring-background"
+        >
           {count > 99 ? "99+" : count}
-        </span>
+        </Badge>
       )}
     </Button>
   )
