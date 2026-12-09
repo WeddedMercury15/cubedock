@@ -105,7 +105,7 @@ export function AppLayout() {
                 <img
                   src="/brand/logo.png"
                   alt=""
-                  className="size-7 rounded-lg ring-1 ring-border"
+                  className="size-7 rounded-[7px] object-cover"
                 />
                 <div className="flex flex-col gap-0.5 leading-none">
                   <span className="font-heading text-sm font-semibold">
