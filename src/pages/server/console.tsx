@@ -22,6 +22,48 @@ import "@xterm/xterm/css/xterm.css"
 
 type ConnectionState = "connecting" | "connected" | "disconnected" | "error"
 
+function getAnsiTheme(isDark: boolean) {
+  if (isDark) {
+    return {
+      black: "#0f172a",
+      red: "#ef4444",
+      green: "#22c55e",
+      yellow: "#eab308",
+      blue: "#3b82f6",
+      magenta: "#a855f7",
+      cyan: "#06b6d4",
+      white: "#f8fafc",
+      brightBlack: "#475569",
+      brightRed: "#f87171",
+      brightGreen: "#4ade80",
+      brightYellow: "#fde047",
+      brightBlue: "#60a5fa",
+      brightMagenta: "#c084fc",
+      brightCyan: "#22d3ee",
+      brightWhite: "#ffffff",
+    }
+  }
+
+  return {
+    black: "#0f172a",
+    red: "#dc2626",
+    green: "#16a34a",
+    yellow: "#854d0e",
+    blue: "#2563eb",
+    magenta: "#9333ea",
+    cyan: "#0891b2",
+    white: "#475569",
+    brightBlack: "#64748b",
+    brightRed: "#b91c1c",
+    brightGreen: "#15803d",
+    brightYellow: "#a16207",
+    brightBlue: "#1d4ed8",
+    brightMagenta: "#7e22ce",
+    brightCyan: "#0e7490",
+    brightWhite: "#0f172a",
+  }
+}
+
 function socketUrl(uuid: string, token: string, consoleWsUrl?: string) {
   if (window.location.origin === "https://cubedock.cn") {
     return `wss://console.cubedock.cn/server/${uuid}/api/console/ws`
@@ -148,25 +190,29 @@ export function ServerConsolePage() {
     const term = new Terminal({
       convertEol: true,
       cursorBlink: true,
-      fontSize: 13,
-      lineHeight: 1.2,
+      fontSize: 14,
+      lineHeight: 1.4,
       rightClickSelectsWord: true,
       scrollback: 10000,
+      rows: 24,
+      scrollOnUserInput: false,
       allowProposedApi: true,
       fontFamily:
-        "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+        '"JetBrains Mono", "Fira Code", "Consolas", "Liberation Mono", "Menlo", "Monaco", "Courier New", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "SimHei", monospace',
       theme: isDark
         ? {
             background: "#0a0a0a",
             foreground: "#e4e4e7",
             cursor: "#e4e4e7",
-            selectionBackground: "rgba(228, 228, 231, 0.3)",
+            selectionBackground: "#e4e4e74D",
+            ...getAnsiTheme(true),
           }
         : {
             background: "#ffffff",
             foreground: "#18181b",
             cursor: "#18181b",
-            selectionBackground: "rgba(24, 24, 27, 0.24)",
+            selectionBackground: "#18181b4D",
+            ...getAnsiTheme(false),
           },
     })
     termRef.current = term
