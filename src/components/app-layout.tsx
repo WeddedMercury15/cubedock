@@ -5,7 +5,6 @@ import {
   BellIcon,
   HeadsetIcon,
   LayoutDashboardIcon,
-  LifeBuoyIcon,
   MegaphoneIcon,
   MonitorIcon,
   ReceiptIcon,
@@ -70,7 +69,7 @@ export function AppLayout() {
       : pathname.startsWith("/account")
         ? t("account.title")
         : pathname.startsWith("/support")
-          ? t("support.title")
+          ? t("support.helpTab")
           : pathname.startsWith("/checkout")
             ? t("checkout.title")
             : pathname.startsWith("/servers/new")
@@ -90,8 +89,7 @@ export function AppLayout() {
       icon: ReceiptIcon,
     },
     { to: "/account", label: t("common.account"), icon: UserIcon },
-    { to: "/support", label: t("support.title"), icon: HeadsetIcon },
-    { to: "/help", label: t("common.help"), icon: LifeBuoyIcon },
+    { to: "/support", label: t("support.helpTab"), icon: HeadsetIcon },
     { to: "/status", label: t("common.status"), icon: LayoutDashboardIcon },
   ]
 
