@@ -120,10 +120,7 @@ export function ServerOverviewPage() {
           <CardTitle>{t("server.overview.metrics")}</CardTitle>
           <CardDescription>{t("server.overview.metricsHint")}</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            {t("server.overview.metricsHint")}
-          </p>
+        <CardContent className="flex justify-end">
           <Button
             variant="outline"
             size="sm"
