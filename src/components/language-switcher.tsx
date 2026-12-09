@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 const options: { value: Language; label: string }[] = [
-  { value: "zh-Hans", label: "简体中文" },
-  { value: "en", label: "English" },
+  { value: "zh-CN", label: "简体中文" },
+  { value: "en-US", label: "English" },
 ]
 
 export function LanguageSwitcher() {

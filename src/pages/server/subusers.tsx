@@ -249,7 +249,7 @@ export function ServerSubusersPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("server.subusers.username")}</TableHead>
-                <TableHead className="w-32">{t("server.subusers.role")}</TableHead>
+                <TableHead className="w-32">{t("server.subusers.roleLabel")}</TableHead>
                 <TableHead className="hidden w-36 sm:table-cell">
                   {t("server.subusers.joined")}
                 </TableHead>
@@ -323,7 +323,7 @@ export function ServerSubusersPage() {
 
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium">
-              {t("server.subusers.role")}
+              {t("server.subusers.roleLabel")}
             </span>
             <div className="flex flex-wrap gap-1.5">
               {(["viewer", "operator", "maintainer"] as const).map((preset) => (

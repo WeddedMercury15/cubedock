@@ -153,7 +153,7 @@ export function ServerNetworkPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("server.network.address")}</TableHead>
-                <TableHead className="w-28">{t("server.network.purpose")}</TableHead>
+                <TableHead className="w-28">{t("server.network.purposeLabel")}</TableHead>
                 <TableHead className="hidden w-40 sm:table-cell">
                   {t("server.network.assigned")}
                 </TableHead>

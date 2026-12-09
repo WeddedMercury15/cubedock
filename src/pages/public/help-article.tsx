@@ -16,7 +16,7 @@ export function HelpArticlePage() {
   const query = useQuery({
     queryKey: ["public", "help", "article", slug, language],
     queryFn: () =>
-      publicApi.helpArticle(slug, language === "en" ? "en" : "zh-hans"),
+      publicApi.helpArticle(slug, language === "en-US" ? "en" : "zh-hans"),
     enabled: Boolean(slug),
     staleTime: 5 * 60_000,
   })

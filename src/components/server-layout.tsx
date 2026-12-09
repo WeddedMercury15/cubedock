@@ -9,6 +9,7 @@ import {
 import {
   ActivityIcon,
   ArchiveIcon,
+  CalendarClockIcon,
   ChevronLeftIcon,
   CopyIcon,
   FileIcon,
@@ -120,6 +121,12 @@ export function ServerLayout() {
       label: t("server.snapshots.title"),
       icon: HistoryIcon,
       active: pathname.startsWith(`/server/${uuid}/snapshots`),
+    },
+    {
+      to: `/server/${uuid}/schedules`,
+      label: t("server.schedules.title"),
+      icon: CalendarClockIcon,
+      active: pathname.startsWith(`/server/${uuid}/schedules`),
     },
     {
       to: `/server/${uuid}/activity`,

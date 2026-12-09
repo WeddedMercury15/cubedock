@@ -1,5 +1,5 @@
 const locale = () =>
-  document.documentElement.lang === "en" ? "en-US" : "zh-CN"
+  document.documentElement.lang.startsWith("en") ? "en-US" : "zh-CN"
 
 export function formatDate(value?: string | null) {
   if (!value) {

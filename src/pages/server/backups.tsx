@@ -221,7 +221,7 @@ export function ServerBackupsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("server.backups.name")}</TableHead>
-                <TableHead className="w-28">{t("server.backups.status")}</TableHead>
+                <TableHead className="w-28">{t("server.backups.statusLabel")}</TableHead>
                 <TableHead className="hidden w-24 sm:table-cell">
                   {t("server.backups.size")}
                 </TableHead>

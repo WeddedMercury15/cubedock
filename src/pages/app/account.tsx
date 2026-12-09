@@ -105,15 +105,15 @@ export function AccountPage() {
               <div className="flex gap-1">
                 <Button
                   size="sm"
-                  variant={language === "zh-Hans" ? "default" : "outline"}
-                  onClick={() => setLanguage("zh-Hans")}
+                  variant={language === "zh-CN" ? "default" : "outline"}
+                  onClick={() => setLanguage("zh-CN")}
                 >
                   简体中文
                 </Button>
                 <Button
                   size="sm"
-                  variant={language === "en" ? "default" : "outline"}
-                  onClick={() => setLanguage("en")}
+                  variant={language === "en-US" ? "default" : "outline"}
+                  onClick={() => setLanguage("en-US")}
                 >
                   English
                 </Button>

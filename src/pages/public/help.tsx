@@ -24,7 +24,7 @@ export function HelpPage() {
   const [search, setSearch] = useState("")
   const query = useQuery({
     queryKey: ["public", "help", language],
-    queryFn: () => publicApi.helpArticles(language === "en" ? "en" : "zh-hans"),
+    queryFn: () => publicApi.helpArticles(language === "en-US" ? "en" : "zh-hans"),
     staleTime: 5 * 60_000,
   })
 

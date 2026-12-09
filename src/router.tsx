@@ -289,6 +289,7 @@ const routeTree = rootRoute.addChildren([
     serverStartupRoute,
     serverNetworkRoute,
     serverSnapshotsRoute,
+    serverSchedulesRoute,
   ]),
 ])
 

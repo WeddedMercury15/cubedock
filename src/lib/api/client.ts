@@ -45,7 +45,8 @@ let refreshPromise: Promise<Session | null> | null = null
 export function readLanguage() {
   try {
     const stored = localStorage.getItem("ui")
-    return stored && JSON.parse(stored)?.language === "en" ? "en" : "zh-Hans"
+    const language = stored ? JSON.parse(stored)?.language : undefined
+    return String(language ?? "").startsWith("en") ? "en" : "zh-Hans"
   } catch {
     return "zh-Hans"
   }
