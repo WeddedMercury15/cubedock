@@ -67,10 +67,14 @@ export function ServerAiPage() {
     refetchInterval: sessionId ? 4000 : false,
   })
 
+  const list = useMemo(() => messages.data ?? [], [messages.data])
+
   const create = useMutation({
     mutationFn: () => aiApi.createSession(uuid),
     onSuccess: (data) => {
-      const created = (data as { id?: string }).id
+      const created =
+        (data as { session?: { id?: string } }).session?.id ??
+        (data as { id?: string }).id
       setError(null)
       void queryClient.invalidateQueries({
         queryKey: ["server", uuid, "ai", "sessions"],
@@ -85,7 +89,7 @@ export function ServerAiPage() {
 
   const send = useMutation({
     mutationFn: (content: string) =>
-      aiApi.sendMessage(uuid, sessionId, content),
+      aiApi.sendMessage(uuid, sessionId, content, list.length + 1),
     onSuccess: () => {
       setInput("")
       setError(null)
@@ -94,8 +98,6 @@ export function ServerAiPage() {
     onError: (cause) =>
       setError(cause instanceof Error ? cause.message : t("error.generic")),
   })
-
-  const list = useMemo(() => messages.data ?? [], [messages.data])
 
   useEffect(() => {
     const element = scrollRef.current

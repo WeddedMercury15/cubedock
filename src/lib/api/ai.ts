@@ -48,9 +48,18 @@ export const aiApi = {
       `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/`,
       {}
     ),
-  sendMessage: (uuid: string, id: string, content: string) =>
+  sendMessage: (uuid: string, id: string, content: string, position: number) =>
     api.post<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/messages/`,
-      { content }
+      {
+        clientMessageId: `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        role: "user",
+        kind: "text",
+        text: content,
+        images: [],
+        tool: {},
+        streaming: false,
+        position,
+      }
     ),
 }
