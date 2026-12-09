@@ -144,7 +144,10 @@ export type Notification = {
   isRead?: boolean
   readAt?: string
   createdAt?: string
+  server?: string
   serverName?: string
+  serverShortId?: string
+  targetUrl?: string
 }
 
 export type NotificationListResponse = {

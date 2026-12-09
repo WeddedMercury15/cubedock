@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
-  BellIcon,
+  ArrowUpRightIcon,
   CheckCheckIcon,
   CheckIcon,
   RefreshCwIcon,
@@ -23,12 +23,23 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { accountApi } from "@/lib/api/account"
-import { formatDateTime } from "@/lib/format"
+import {
+  formatRelativeTime,
+  isReminder,
+  notificationMessage,
+  notificationTarget,
+  notificationTitle,
+  severityClass,
+  severityLabel,
+} from "@/lib/notifications"
 import { cn } from "@/lib/utils"
 
+type Tab = "tasks" | "alerts"
+
 export function AccountNotificationsPage() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const queryClient = useQueryClient()
+  const [tab, setTab] = useState<Tab>("tasks")
   const [clearOpen, setClearOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pendingId, setPendingId] = useState<string | null>(null)
@@ -89,6 +100,9 @@ export function AccountNotificationsPage() {
   })
 
   const rows = notifications.data?.results ?? []
+  const taskRows = rows.filter((item) => !isReminder(item))
+  const alertRows = rows.filter((item) => isReminder(item))
+  const visible = tab === "tasks" ? taskRows : alertRows
   const unreadCount = rows.filter((item) => !item.isRead).length
 
   return (
@@ -105,7 +119,9 @@ export function AccountNotificationsPage() {
         <div className="flex flex-wrap items-center gap-2">
           {unreadCount > 0 && (
             <Badge variant="secondary">
-              {t("account.notifications.unreadCount", { count: unreadCount })}
+              {t("account.notificationPanel.unreadCount", {
+                count: unreadCount,
+              })}
             </Badge>
           )}
           <Button
@@ -124,7 +140,7 @@ export function AccountNotificationsPage() {
             onClick={() => markAll.mutate()}
           >
             {markAll.isPending ? <Spinner /> : <CheckCheckIcon />}
-            {t("account.notifications.markAll")}
+            {t("account.notificationPanel.markAll")}
           </Button>
           <Button
             variant="outline"
@@ -133,7 +149,7 @@ export function AccountNotificationsPage() {
             onClick={() => setClearOpen(true)}
           >
             <Trash2Icon />
-            {t("account.notifications.clear")}
+            {t("account.notificationPanel.clearAll")}
           </Button>
         </div>
       </div>
@@ -143,6 +159,32 @@ export function AccountNotificationsPage() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
+
+      <div className="flex items-center gap-1 border-b">
+        {(
+          [
+            { key: "tasks", label: t("account.notificationPanel.tasks"), count: taskRows.length },
+            { key: "alerts", label: t("account.notificationPanel.alerts"), count: alertRows.length },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2 text-sm transition-colors",
+              tab === item.key
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+            onClick={() => setTab(item.key)}
+          >
+            {item.label}
+            <span className="ml-1.5 text-xs text-muted-foreground">
+              {item.count}
+            </span>
+          </button>
+        ))}
+      </div>
 
       {notifications.isLoading ? (
         <LoadingState />
@@ -155,12 +197,19 @@ export function AccountNotificationsPage() {
           }
           onRetry={() => void notifications.refetch()}
         />
-      ) : rows.length === 0 ? (
-        <EmptyState title={t("account.notifications.empty")} />
+      ) : visible.length === 0 ? (
+        <EmptyState
+          title={
+            tab === "tasks"
+              ? t("account.notificationPanel.emptyTasks")
+              : t("account.notificationPanel.emptyAlerts")
+          }
+        />
       ) : (
         <div className="divide-y rounded-lg border">
-          {rows.map((item) => {
+          {visible.map((item) => {
             const unread = !item.isRead
+            const target = notificationTarget(item)
             return (
               <div
                 key={item.id}
@@ -170,35 +219,50 @@ export function AccountNotificationsPage() {
                 )}
               >
                 <div className="flex min-w-0 gap-3">
-                  <BellIcon
+                  <span
                     className={cn(
-                      "mt-0.5 size-4 shrink-0",
-                      unread ? "text-primary" : "text-muted-foreground"
+                      "mt-1.5 size-2 shrink-0 rounded-full",
+                      severityClass(item.severity)
                     )}
                   />
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">
-                        {item.title ?? item.type ?? t("account.notifications.item")}
+                        {notificationTitle(t, item)}
                       </span>
                       {unread && (
                         <Badge variant="secondary">
                           {t("account.notifications.unread")}
                         </Badge>
                       )}
-                      {item.severity && (
-                        <Badge variant="outline">{item.severity}</Badge>
-                      )}
+                      <span className="text-xs text-muted-foreground">
+                        {severityLabel(t, item.severity)}
+                      </span>
                     </div>
                     <p className="text-sm whitespace-pre-line text-muted-foreground">
-                      {item.message ?? item.body ?? ""}
+                      {notificationMessage(t, item)}
                     </p>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDateTime(item.createdAt)}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      {(item.serverName || item.serverShortId) && (
+                        <span>{item.serverName ?? item.serverShortId}</span>
+                      )}
+                      <span>{formatRelativeTime(item.createdAt, language)}</span>
+                    </div>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1 sm:pl-4">
+                  {target && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("account.notificationPanel.open")}
+                      onClick={() => {
+                        window.location.href = target
+                      }}
+                    >
+                      <ArrowUpRightIcon />
+                    </Button>
+                  )}
                   {unread && (
                     <Button
                       variant="ghost"
@@ -244,7 +308,7 @@ export function AccountNotificationsPage() {
               onClick={() => clear.mutate()}
             >
               {clear.isPending && <Spinner />}
-              {t("account.notifications.clear")}
+              {t("account.notificationPanel.clearAll")}
             </Button>
           </DialogFooter>
         </DialogContent>
