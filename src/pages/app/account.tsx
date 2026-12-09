@@ -1,31 +1,60 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import {
+  BellIcon,
+  CreditCardIcon,
+  GiftIcon,
+  ShieldIcon,
+  UserIcon,
+  UserPlusIcon,
+  WalletIcon,
+} from "lucide-react"
 
 import { ErrorState, LoadingState } from "@/components/page-state"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n"
+import type { MessageKey } from "@/i18n"
 import { accountApi } from "@/lib/api/account"
 
 import { AccountIdentity } from "./account/identity"
 import { AccountMembershipTab } from "./account/membership-tab"
 import { AccountNotificationsTab } from "./account/notifications-tab"
-import { AccountProfileTab } from "./account/profile-tab"
+import { AccountProfileSection } from "./account/profile-section"
 import { AccountReferralTab } from "./account/referral-tab"
+import { AccountSecuritySection } from "./account/security-section"
 import { AccountSubscriptionsTab } from "./account/subscriptions-tab"
 import { AccountWalletTab } from "./account/wallet-tab"
 
-const TABS = [
-  { value: "profile", key: "account.settings" },
-  { value: "subscriptions", key: "account.subscriptionsTab" },
-  { value: "wallet", key: "account.walletTab" },
-  { value: "notifications", key: "account.notificationsTab" },
-  { value: "membership", key: "account.membershipTab" },
-  { value: "referral", key: "account.referralTab" },
-] as const
+type SectionKey =
+  | "profile"
+  | "security"
+  | "wallet"
+  | "subscriptions"
+  | "notifications"
+  | "membership"
+  | "referral"
+
+const SECTIONS: Array<{
+  value: SectionKey
+  label: MessageKey
+  icon: typeof UserIcon
+}> = [
+  { value: "profile", label: "account.profile", icon: UserIcon },
+  { value: "security", label: "account.security", icon: ShieldIcon },
+  { value: "wallet", label: "account.walletTab", icon: WalletIcon },
+  {
+    value: "subscriptions",
+    label: "account.subscriptionsTab",
+    icon: CreditCardIcon,
+  },
+  { value: "notifications", label: "account.notificationsTab", icon: BellIcon },
+  { value: "membership", label: "account.membershipTab", icon: GiftIcon },
+  { value: "referral", label: "account.referralTab", icon: UserPlusIcon },
+]
 
 export function AccountPage() {
   const { t } = useI18n()
-  const [tab, setTab] = useState<string>("profile")
+  const [section, setSection] = useState<SectionKey>("profile")
   const query = useQuery({
     queryKey: ["account"],
     queryFn: accountApi.me,
@@ -48,37 +77,46 @@ export function AccountPage() {
   const currency = user.currency ?? "CNY"
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <AccountIdentity user={user} />
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value ?? "profile")}>
-        <TabsList>
-          {TABS.map((item) => (
-            <TabsTrigger key={item.value} value={item.value}>
-              {t(item.key)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <nav
+          aria-label={t("common.account")}
+          className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0"
+        >
+          {SECTIONS.map((item) => {
+            const Icon = item.icon
+            const active = section === item.value
+            return (
+              <Button
+                key={item.value}
+                variant={active ? "secondary" : "ghost"}
+                className="shrink-0 justify-start gap-2 whitespace-nowrap lg:w-full"
+                aria-current={active ? "page" : undefined}
+                onClick={() => setSection(item.value)}
+              >
+                <Icon />
+                {t(item.label)}
+              </Button>
+            )
+          })}
+        </nav>
 
-        <TabsContent value="profile" className="mt-4">
-          <AccountProfileTab user={user} />
-        </TabsContent>
-        <TabsContent value="subscriptions" className="mt-4">
-          <AccountSubscriptionsTab currency={currency} />
-        </TabsContent>
-        <TabsContent value="wallet" className="mt-4">
-          <AccountWalletTab currency={currency} />
-        </TabsContent>
-        <TabsContent value="notifications" className="mt-4">
-          <AccountNotificationsTab user={user} />
-        </TabsContent>
-        <TabsContent value="membership" className="mt-4">
-          <AccountMembershipTab user={user} />
-        </TabsContent>
-        <TabsContent value="referral" className="mt-4">
-          <AccountReferralTab currency={currency} />
-        </TabsContent>
-      </Tabs>
+        <div className="min-w-0">
+          {section === "profile" && <AccountProfileSection user={user} />}
+          {section === "security" && <AccountSecuritySection user={user} />}
+          {section === "wallet" && <AccountWalletTab currency={currency} />}
+          {section === "subscriptions" && (
+            <AccountSubscriptionsTab currency={currency} />
+          )}
+          {section === "notifications" && (
+            <AccountNotificationsTab user={user} />
+          )}
+          {section === "membership" && <AccountMembershipTab user={user} />}
+          {section === "referral" && <AccountReferralTab currency={currency} />}
+        </div>
+      </div>
     </div>
   )
 }
