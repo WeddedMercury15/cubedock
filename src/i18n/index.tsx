@@ -13,9 +13,16 @@ import { initReactI18next, useTranslation } from "react-i18next"
 
 import enUS from "./locales/en-US.json"
 import zhCN from "./locales/zh-CN.json"
-import type { MessageKey } from "./messages"
 
 export type Language = "zh-CN" | "en-US"
+
+type FlatKeys<T, Prefix extends string = ""> = {
+  [K in keyof T & string]: T[K] extends string
+    ? `${Prefix}${K}`
+    : `${Prefix}${K}.${FlatKeys<T[K]>}`
+}[keyof T & string]
+
+export type MessageKey = FlatKeys<typeof zhCN>
 
 const STORAGE_KEY = "ui"
 

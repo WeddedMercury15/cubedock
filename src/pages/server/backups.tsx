@@ -39,8 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { useI18n } from "@/i18n"
-import type { MessageKey } from "@/i18n/messages"
+import { useI18n, type MessageKey } from "@/i18n"
 import { serversApi } from "@/lib/api/servers"
 import type { Backup } from "@/lib/api/types"
 import { formatBytes, formatDateTime } from "@/lib/format"

@@ -1,6 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import { useI18n } from "@/i18n"
-import type { MessageKey } from "@/i18n/messages"
+import { useI18n, type MessageKey } from "@/i18n"
 import type { ServerStatus } from "@/lib/api/types"
 
 const knownStatuses = new Set([

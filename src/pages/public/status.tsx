@@ -11,8 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import { useI18n } from "@/i18n"
-import type { MessageKey } from "@/i18n/messages"
+import { useI18n, type MessageKey } from "@/i18n"
 import { publicApi } from "@/lib/api/public"
 import type { StatusLevel } from "@/lib/api/types"
 import { formatDateTime } from "@/lib/format"
