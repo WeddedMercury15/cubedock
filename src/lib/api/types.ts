@@ -460,11 +460,17 @@ export type ActivityLog = {
   event?: string
   actorLabel?: string
   username?: string
+  user?: string
   actorType?: string
   ip?: string
   createdAt?: string
   timestamp?: string
   metadata?: Record<string, unknown>
+  resultSummary?: string
+  error?: string
+  success?: boolean
+  supportId?: string
+  friendlyMeta?: { key?: string; value?: unknown }[]
 }
 
 export type ActivityListResponse = {

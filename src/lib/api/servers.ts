@@ -1,6 +1,7 @@
 import { ApiError, api } from "./client"
 import type {
   ActivityListResponse,
+  ActivityLog,
   BackupListResponse,
   ConsoleToken,
   CreateServerPayload,
@@ -93,10 +94,25 @@ export const serversApi = {
     api.delete<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/backups/${encodeURIComponent(id)}/`
     ),
-  activity: (uuid: string, query?: { limit?: number; offset?: number }) =>
+  activity: (
+    uuid: string,
+    query?: {
+      q?: string
+      action?: string
+      actor?: string
+      since?: string
+      until?: string
+      limit?: number
+      offset?: number
+    }
+  ) =>
     api.get<ActivityListResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/activity/`,
       { query }
+    ),
+  activityDetail: (uuid: string, id: string) =>
+    api.get<ActivityLog>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/activity/${encodeURIComponent(id)}/`
     ),
   update: (uuid: string, body: Record<string, unknown>) =>
     api.patch<ServerDetail>(
