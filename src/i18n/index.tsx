@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import i18n from "i18next"
+import i18n, { type ParseKeys, type TFunction } from "i18next"
 import ICU from "i18next-icu"
 import { initReactI18next, useTranslation } from "react-i18next"
 
@@ -16,13 +16,7 @@ import zhCN from "./locales/zh-CN.json"
 
 export type Language = "zh-CN" | "en-US"
 
-type FlatKeys<T, Prefix extends string = ""> = {
-  [K in keyof T & string]: T[K] extends string
-    ? `${Prefix}${K}`
-    : `${Prefix}${K}.${FlatKeys<T[K]>}`
-}[keyof T & string]
-
-export type MessageKey = FlatKeys<typeof zhCN>
+export type MessageKey = ParseKeys<"translation">
 
 const STORAGE_KEY = "ui"
 
@@ -76,13 +70,13 @@ void i18n
 type I18nValue = {
   language: Language
   setLanguage: (language: Language) => void
-  t: (key: MessageKey, vars?: Record<string, string | number>) => string
+  t: TFunction<"translation">
 }
 
 const I18nContext = createContext<I18nValue | null>(null)
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const { t: translate } = useTranslation()
+  const { t } = useTranslation()
   const [language, setLanguageState] = useState<Language>(() =>
     normalizeLanguage(i18n.language)
   )
@@ -103,12 +97,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLanguage = useCallback((next: Language) => {
     setLanguageState(normalizeLanguage(next))
   }, [])
-
-  const t = useCallback(
-    (key: MessageKey, vars?: Record<string, string | number>) =>
-      translate(key, vars ?? {}) as string,
-    [translate]
-  )
 
   const value = useMemo(
     () => ({ language, setLanguage, t }),

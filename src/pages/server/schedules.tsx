@@ -62,7 +62,10 @@ function emptyStep(): ScheduleStep {
 }
 
 function toPayload(
-  schedule: Omit<SchedulePayload, "steps"> & { steps?: ScheduleStep[] },
+  schedule: Pick<SchedulePayload, "name" | "cron" | "enabled"> & {
+    payload?: string
+    steps?: ScheduleStep[]
+  },
   overrides: Partial<SchedulePayload> = {}
 ): SchedulePayload {
   const steps = (schedule.steps ?? []).map((step) => ({

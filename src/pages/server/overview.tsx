@@ -127,7 +127,12 @@ export function ServerOverviewPage() {
           <Button
             variant="outline"
             size="sm"
-            render={<Link to={`/server/${server.uuid}/metrics`} />}
+            render={
+              <Link
+                to="/server/$uuid/metrics"
+                params={{ uuid: server.uuid }}
+              />
+            }
           >
             {t("server.overview.openMetrics")}
           </Button>
