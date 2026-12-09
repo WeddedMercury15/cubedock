@@ -25,6 +25,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useTheme } from "@/components/theme-provider"
 import { useI18n } from "@/i18n"
 import { accountApi } from "@/lib/api/account"
+import { billingApi } from "@/lib/api/billing"
 import { formatMoney } from "@/lib/format"
 
 export function AccountPage() {
@@ -34,6 +35,11 @@ export function AccountPage() {
   const query = useQuery({
     queryKey: ["account"],
     queryFn: accountApi.me,
+  })
+
+  const wallet = useQuery({
+    queryKey: ["account", "wallet"],
+    queryFn: billingApi.wallet,
   })
 
   const [displayName, setDisplayName] = useState("")
@@ -189,8 +195,20 @@ export function AccountPage() {
           </CardHeader>
           <CardContent>
             <div className="font-heading text-3xl font-semibold">
-              {formatMoney(user.balance ?? 0, user.currency ?? "CNY")}
+              {formatMoney(
+                wallet.data?.balance ?? user.balance ?? 0,
+                wallet.data?.currency ?? user.currency ?? "CNY"
+              )}
             </div>
+            {Number(wallet.data?.promoBalance ?? 0) > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("account.billing.promoBalance")}:{" "}
+                {formatMoney(
+                  wallet.data?.promoBalance ?? 0,
+                  wallet.data?.currency ?? "CNY"
+                )}
+              </p>
+            )}
           </CardContent>
         </Card>
 
