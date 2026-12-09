@@ -92,7 +92,7 @@ export type ReferralEvent = {
 
 export const accountApi = {
   me: () => api.get<User>("/api/client/account/"),
-  update: (payload: Partial<Pick<User, "displayName" | "email">>) =>
+  update: (payload: { username?: string; language?: string }) =>
     api.patch<User>("/api/client/account/", payload),
   changePassword: (payload: {
     currentPassword: string

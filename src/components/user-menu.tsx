@@ -20,7 +20,7 @@ export function UserMenu() {
   const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
-  const name = user?.displayName || user?.username || "U"
+  const name = user?.username || "U"
 
   return (
     <DropdownMenu>

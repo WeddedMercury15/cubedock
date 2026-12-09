@@ -150,11 +150,17 @@ export type AuthTokens = {
 export type User = {
   id: string
   username: string
-  displayName?: string
-  email?: string
   phone?: string
   avatarUrl?: string
+  hasAvatar?: boolean
   isAdmin?: boolean
+  isSuperuser?: boolean
+  canChangeUsername?: boolean
+  usernameChangeAvailableAt?: string
+  canChangePhone?: boolean
+  phoneChangeAvailableAt?: string
+  language?: string
+  dateJoined?: string
   balance?: string | number
   currency?: string
   createdAt?: string

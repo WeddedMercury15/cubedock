@@ -92,8 +92,7 @@ export function AccountPage() {
   const [transferOpen, setTransferOpen] = useState(false)
   const [transferAmount, setTransferAmount] = useState("")
 
-  const [displayName, setDisplayName] = useState("")
-  const [email, setEmail] = useState("")
+  const [username, setUsername] = useState("")
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -104,16 +103,14 @@ export function AccountPage() {
 
   useEffect(() => {
     if (query.data) {
-      setDisplayName(query.data.displayName ?? "")
-      setEmail(query.data.email ?? "")
+      setUsername(query.data.username ?? "")
     }
   }, [query.data])
 
   const profile = useMutation({
     mutationFn: () =>
       accountApi.update({
-        displayName: displayName.trim() || undefined,
-        email: email.trim() || undefined,
+        username: username.trim() || undefined,
       }),
     onSuccess: () => {
       setNotice({ tone: "success", message: t("account.profileSaved") })
@@ -287,10 +284,7 @@ export function AccountPage() {
   }
 
   const user = query.data
-  const name = user.displayName || user.username
-  const showUsername = Boolean(
-    user.displayName && user.displayName !== user.username
-  )
+  const name = user.username
   const passwordMismatch =
     confirmPassword.length > 0 && newPassword !== confirmPassword
   const passwordTooShort = newPassword.length > 0 && newPassword.length < 8
@@ -327,33 +321,28 @@ export function AccountPage() {
               </Avatar>
               <div className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{name}</span>
-                {showUsername && (
-                  <span className="truncate text-xs text-muted-foreground">
-                    {user.username}
-                  </span>
-                )}
               </div>
             </div>
             <Separator />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5 text-sm">
-                {t("account.displayName")}
-                <Input
-                  value={displayName}
-                  placeholder={user.username}
-                  onChange={(event) => setDisplayName(event.target.value)}
-                />
-              </label>
-              <label className="flex flex-col gap-1.5 text-sm">
-                {t("account.email")}
-                <Input
-                  type="email"
-                  value={email}
-                  placeholder={t("account.notSet")}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-              </label>
-            </div>
+            <label className="flex flex-col gap-1.5 text-sm">
+              {t("account.username")}
+              <Input
+                value={username}
+                maxLength={16}
+                disabled={user.canChangeUsername === false}
+                placeholder={t("account.usernamePlaceholder")}
+                onChange={(event) => setUsername(event.target.value)}
+              />
+              <span className="text-xs font-normal text-muted-foreground">
+                {user.canChangeUsername === false
+                  ? t("account.usernameCooldown", {
+                      date: user.usernameChangeAvailableAt
+                        ? formatDate(user.usernameChangeAvailableAt)
+                        : "-",
+                    })
+                  : t("account.usernameHint")}
+              </span>
+            </label>
             <div>
               <Button
                 size="sm"
