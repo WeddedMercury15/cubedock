@@ -106,9 +106,9 @@ export function ServersPage() {
           message={query.error instanceof Error ? query.error.message : undefined}
           onRetry={() => void query.refetch()}
         />
-      ) : query.data && query.data.servers.length > 0 ? (
+      ) : query.data && query.data.results.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {query.data.servers.map((server) => (
+          {query.data.results.map((server) => (
             <Card key={server.uuid} className="flex flex-col">
               <CardHeader>
                 <CardTitle className="flex items-center justify-between gap-2">

@@ -180,8 +180,15 @@ export type ServerDetail = ServerSummary & {
 }
 
 export type ServerListResponse = {
-  servers: ServerSummary[]
-  total: number
+  results: ServerSummary[]
+  count: number
+  limit?: number
+  offset?: number
+  totals?: Record<string, number>
+  facets?: {
+    statuses?: unknown[]
+    games?: unknown[]
+  }
 }
 
 export type ConsoleToken = {
