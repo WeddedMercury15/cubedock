@@ -279,6 +279,9 @@ export function AccountPage() {
 
   const user = query.data
   const name = user.displayName || user.username
+  const showUsername = Boolean(
+    user.displayName && user.displayName !== user.username
+  )
   const passwordMismatch =
     confirmPassword.length > 0 && newPassword !== confirmPassword
   const passwordTooShort = newPassword.length > 0 && newPassword.length < 8
@@ -304,7 +307,6 @@ export function AccountPage() {
         <Card className="md:col-span-2">
           <CardHeader>
             <CardTitle>{t("account.profile")}</CardTitle>
-            <CardDescription>{user.username}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
@@ -316,9 +318,11 @@ export function AccountPage() {
               </Avatar>
               <div className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{name}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {user.username}
-                </span>
+                {showUsername && (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {user.username}
+                  </span>
+                )}
               </div>
             </div>
             <Separator />
