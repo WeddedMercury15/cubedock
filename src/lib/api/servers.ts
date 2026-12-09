@@ -55,6 +55,12 @@ export const serversApi = {
       `/api/client/servers/${encodeURIComponent(uuid)}/power/`,
       { action }
     ),
+  batchPower: (ids: string[], action: PowerAction, preview = false) =>
+    api.post<unknown>("/api/client/servers/batch-power/", {
+      serverIds: ids,
+      action,
+      preview,
+    }),
   consoleToken: (uuid: string) =>
     api.get<ConsoleToken>(
       `/api/client/servers/${encodeURIComponent(uuid)}/console-token/`

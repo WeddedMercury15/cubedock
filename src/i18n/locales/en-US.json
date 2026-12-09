@@ -333,6 +333,12 @@
     "noPlan": "Unassigned",
     "filterStatus": "Status",
     "sortNewest": "Newest first",
+    "selectedCount": "{count} selected",
+    "selectAll": "Select all in list",
+    "batchStart": "Start selected",
+    "batchStop": "Stop selected",
+    "batchRestart": "Restart selected",
+    "batchDescription": "Apply \"{action}\" to {count} servers. Continue?",
     "status": {
       "running": "Running",
       "stopped": "Stopped",
@@ -1489,7 +1495,15 @@
       "disabledTitle": "Database service is off",
       "disabledHint": "Enable it to create MySQL databases for this server.",
       "enable": "Enable database service",
-      "disable": "Disable database service"
+      "disable": "Disable database service",
+      "sqlConsole": "SQL console",
+      "sqlHint": "Browse tables or run SQL queries directly.",
+      "sqlPlaceholder": "SELECT * FROM `table` LIMIT 100",
+      "tables": "Tables",
+      "noTables": "No tables",
+      "runQuery": "Run",
+      "queryEmpty": "No results to display.",
+      "rowsCount": "{count} rows"
     },
     "players": {
       "title": "Players",
@@ -1501,7 +1515,20 @@
       "world": "World",
       "gamemode": "Game mode",
       "level": "Level",
-      "lastSeen": "Last seen"
+      "lastSeen": "Last seen",
+      "inventory": "Inventory",
+      "enderChest": "Ender chest",
+      "armor": "Armor",
+      "mainInventory": "Main inventory",
+      "hotbar": "Hotbar",
+      "offhand": "Offhand",
+      "editSlot": "Edit item",
+      "editSlotHint": "Enter an item ID and count. Empty or 0 clears the slot.",
+      "itemId": "Item ID",
+      "itemCount": "Count",
+      "clearSlot": "Clear slot",
+      "saveInventory": "Save inventory",
+      "inventoryLoadFailed": "Failed to load player inventory"
     },
     "plugins": {
       "title": "Plugins",
@@ -1673,6 +1700,12 @@
   "desktop": {
     "title": "Desktop mode",
     "exit": "Exit desktop",
-    "noServers": "No servers yet."
+    "noServers": "No servers yet.",
+    "openWindows": "Windows",
+    "windowMinimize": "Minimize",
+    "windowMaximize": "Maximize",
+    "windowRestore": "Restore",
+    "windowClose": "Close",
+    "emptyHint": "Open an app from the left dock"
   }
 }

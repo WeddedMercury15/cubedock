@@ -1,11 +1,6 @@
 import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import {
-  Link,
-  Outlet,
-  useParams,
-  useRouterState,
-} from "@tanstack/react-router"
+import { Link, Outlet, useParams, useRouterState } from "@tanstack/react-router"
 import {
   ActivityIcon,
   AppWindowIcon,
@@ -60,14 +55,27 @@ export function ServerLayout() {
   const uuid = params.uuid ?? ""
   const query = useServer(uuid)
   const queryClient = useQueryClient()
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  })
   const [copied, setCopied] = useState(false)
+  const embedded =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("embed") === "1"
 
   const power = useMutation({
     mutationFn: (action: PowerAction) => serversApi.power(uuid, action),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["server", uuid] }),
   })
+
+  if (embedded) {
+    return (
+      <main className="min-h-svh p-4">
+        <Outlet />
+      </main>
+    )
+  }
 
   if (query.isLoading) {
     return <LoadingState />

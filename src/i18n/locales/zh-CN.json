@@ -333,6 +333,12 @@
     "noPlan": "未分配",
     "filterStatus": "状态",
     "sortNewest": "最新创建",
+    "selectedCount": "已选 {count} 台",
+    "selectAll": "全选当前列表",
+    "batchStart": "批量启动",
+    "batchStop": "批量停止",
+    "batchRestart": "批量重启",
+    "batchDescription": "将对 {count} 台服务器执行「{action}」，确定继续吗？",
     "status": {
       "running": "运行中",
       "stopped": "已停止",
@@ -1489,7 +1495,15 @@
       "disabledTitle": "数据库服务未开启",
       "disabledHint": "开启后可以为服务器创建 MySQL 数据库。",
       "enable": "开启数据库服务",
-      "disable": "关闭数据库服务"
+      "disable": "关闭数据库服务",
+      "sqlConsole": "SQL 控制台",
+      "sqlHint": "浏览数据表或直接执行 SQL 查询。",
+      "sqlPlaceholder": "SELECT * FROM `table` LIMIT 100",
+      "tables": "数据表",
+      "noTables": "暂无数据表",
+      "runQuery": "执行",
+      "queryEmpty": "没有可显示的结果。",
+      "rowsCount": "{count} 行"
     },
     "players": {
       "title": "玩家",
@@ -1501,7 +1515,20 @@
       "world": "世界",
       "gamemode": "游戏模式",
       "level": "等级",
-      "lastSeen": "最后在线"
+      "lastSeen": "最后在线",
+      "inventory": "背包",
+      "enderChest": "末影箱",
+      "armor": "护甲",
+      "mainInventory": "主背包",
+      "hotbar": "快捷栏",
+      "offhand": "副手",
+      "editSlot": "编辑物品",
+      "editSlotHint": "填写物品 ID 与数量，留空或数量为 0 表示清空该格。",
+      "itemId": "物品 ID",
+      "itemCount": "数量",
+      "clearSlot": "清空该格",
+      "saveInventory": "保存背包",
+      "inventoryLoadFailed": "加载玩家背包失败"
     },
     "plugins": {
       "title": "插件",
@@ -1673,6 +1700,12 @@
   "desktop": {
     "title": "桌面模式",
     "exit": "退出桌面",
-    "noServers": "还没有服务器。"
+    "noServers": "还没有服务器。",
+    "openWindows": "窗口",
+    "windowMinimize": "最小化",
+    "windowMaximize": "最大化",
+    "windowRestore": "还原",
+    "windowClose": "关闭",
+    "emptyHint": "从左侧应用栏打开一个应用"
   }
 }

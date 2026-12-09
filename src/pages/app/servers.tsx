@@ -1,7 +1,14 @@
 import { useDeferredValue, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { PlusIcon, SearchIcon, ServerIcon } from "lucide-react"
+import {
+  PlayIcon,
+  PlusIcon,
+  RotateCwIcon,
+  SearchIcon,
+  ServerIcon,
+  SquareIcon,
+} from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { StatusBadge } from "@/components/status-badge"
@@ -14,6 +21,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -23,8 +39,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { useI18n, type MessageKey } from "@/i18n"
 import { serversApi } from "@/lib/api/servers"
+import type { PowerAction } from "@/lib/api/types"
 import { formatCpu, formatDate, formatMemory } from "@/lib/format"
 
 const statuses = [
@@ -42,7 +60,10 @@ export function ServersPage() {
   const { t } = useI18n()
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("all")
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [batchAction, setBatchAction] = useState<PowerAction | null>(null)
   const deferredSearch = useDeferredValue(search)
+  const queryClient = useQueryClient()
 
   const statusItems = Object.fromEntries(
     statuses.map((value) => [
@@ -61,6 +82,38 @@ export function ServersPage() {
         status: status === "all" ? undefined : status,
       }),
   })
+
+  const rows = query.data?.results ?? []
+
+  const batch = useMutation({
+    mutationFn: () =>
+      serversApi.batchPower(Array.from(selected), batchAction ?? "start"),
+    onSuccess: () => {
+      setBatchAction(null)
+      setSelected(new Set())
+      void queryClient.invalidateQueries({ queryKey: ["servers"] })
+    },
+  })
+
+  function toggleSelected(uuid: string) {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(uuid)) {
+        next.delete(uuid)
+      } else {
+        next.add(uuid)
+      }
+      return next
+    })
+  }
+
+  function toggleAll() {
+    setSelected((current) =>
+      current.size === rows.length
+        ? new Set()
+        : new Set(rows.map((row) => row.uuid))
+    )
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -111,20 +164,70 @@ export function ServersPage() {
         </Select>
       </div>
 
+      {rows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+          <Checkbox
+            checked={selected.size > 0 && selected.size === rows.length}
+            onCheckedChange={toggleAll}
+          />
+          <span className="text-muted-foreground">
+            {selected.size > 0
+              ? t("servers.selectedCount", { count: selected.size })
+              : t("servers.selectAll")}
+          </span>
+          {selected.size > 0 && (
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setBatchAction("start")}
+              >
+                <PlayIcon />
+                {t("servers.batchStart")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setBatchAction("stop")}
+              >
+                <SquareIcon />
+                {t("servers.batchStop")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setBatchAction("restart")}
+              >
+                <RotateCwIcon />
+                {t("servers.batchRestart")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
       {query.isLoading ? (
         <LoadingState />
       ) : query.isError ? (
         <ErrorState
-          message={query.error instanceof Error ? query.error.message : undefined}
+          message={
+            query.error instanceof Error ? query.error.message : undefined
+          }
           onRetry={() => void query.refetch()}
         />
-      ) : query.data && query.data.results.length > 0 ? (
+      ) : rows.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {query.data.results.map((server) => (
+          {rows.map((server) => (
             <Card key={server.uuid} className="flex flex-col">
               <CardHeader>
                 <CardTitle className="flex items-center justify-between gap-2">
-                  <span className="truncate">{server.name}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Checkbox
+                      checked={selected.has(server.uuid)}
+                      onCheckedChange={() => toggleSelected(server.uuid)}
+                    />
+                    <span className="truncate">{server.name}</span>
+                  </span>
                   <StatusBadge status={server.status} />
                 </CardTitle>
                 <CardDescription>
@@ -140,7 +243,9 @@ export function ServersPage() {
                     {formatMemory(server.memoryMb)}
                   </Badge>
                   <Badge variant="outline">{formatMemory(server.diskMb)}</Badge>
-                  <Badge variant="outline">{formatCpu(server.cpuPercent)}</Badge>
+                  <Badge variant="outline">
+                    {formatCpu(server.cpuPercent)}
+                  </Badge>
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {t("servers.expiresAt")} ·{" "}
@@ -175,6 +280,46 @@ export function ServersPage() {
           }
         />
       )}
+
+      <Dialog
+        open={batchAction !== null}
+        onOpenChange={(open) => !open && setBatchAction(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {batchAction === "stop"
+                ? t("servers.batchStop")
+                : batchAction === "restart"
+                  ? t("servers.batchRestart")
+                  : t("servers.batchStart")}
+            </DialogTitle>
+            <DialogDescription>
+              {t("servers.batchDescription", {
+                count: selected.size,
+                action:
+                  batchAction === "stop"
+                    ? t("servers.batchStop")
+                    : batchAction === "restart"
+                      ? t("servers.batchRestart")
+                      : t("servers.batchStart"),
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBatchAction(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              disabled={batch.isPending || !batchAction}
+              onClick={() => batch.mutate()}
+            >
+              {batch.isPending && <Spinner />}
+              {t("common.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
