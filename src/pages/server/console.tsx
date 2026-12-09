@@ -45,12 +45,27 @@ function openSocket(uuid: string, token: string, consoleWsUrl?: string) {
 
 function lineText(value: unknown) {
   if (typeof value === "string") {
-    return value
+    return value.replace(/[\r\n]+$/, "")
   }
-  if (value && typeof value === "object" && "line" in value) {
-    return String((value as { line: unknown }).line)
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>
+    if (typeof record.line === "string") {
+      return record.line.replace(/[\r\n]+$/, "")
+    }
+    if (typeof record.text === "string") {
+      return record.text.replace(/[\r\n]+$/, "")
+    }
   }
   return JSON.stringify(value)
+}
+
+const TERMINAL_REPORT_PREFIX =
+  /^(?:(?:\^\[)?\[\??\d+(?:;\d+)*\$?[A-Za-z])+/
+
+function writeOutput(term: Terminal, value: unknown) {
+  for (const rawLine of lineText(value).split(/\r?\n/)) {
+    term.writeln(rawLine.replace(TERMINAL_REPORT_PREFIX, ""))
+  }
 }
 
 const ESCAPE_SEQUENCE =
@@ -134,7 +149,7 @@ export function ServerConsolePage() {
       convertEol: true,
       cursorBlink: true,
       fontSize: 13,
-      lineHeight: 1.4,
+      lineHeight: 1.2,
       rightClickSelectsWord: true,
       scrollback: 10000,
       allowProposedApi: true,
@@ -240,14 +255,14 @@ export function ServerConsolePage() {
                 ? message.data
                 : [message.data]
               for (const line of lines) {
-                term.writeln(lineText(line))
+                writeOutput(term, line)
               }
             } else if (message.event === "console:history") {
               const lines = Array.isArray(message.data)
                 ? message.data
                 : [message.data]
               for (const line of lines) {
-                term.writeln(lineText(line))
+                writeOutput(term, line)
               }
             } else if (message.event === "console:error") {
               term.writeln(`\x1b[31m${lineText(message.data)}\x1b[0m`)
