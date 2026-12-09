@@ -13,6 +13,8 @@ import { AuthLayout } from "@/components/auth-layout"
 import { PublicLayout } from "@/components/public-layout"
 import { ServerLayout } from "@/components/server-layout"
 import { AccountPage } from "@/pages/app/account"
+import { AccountBillingPage } from "@/pages/app/billing"
+import { AccountNotificationsPage } from "@/pages/app/notifications"
 import { CheckoutPage } from "@/pages/app/checkout"
 import { CreateServerPage } from "@/pages/app/create-server"
 import { ServersPage } from "@/pages/app/servers"
@@ -34,6 +36,7 @@ import { ServerFilesPage } from "@/pages/server/files"
 import { ServerMetricsPage } from "@/pages/server/metrics"
 import { ServerNetworkPage } from "@/pages/server/network"
 import { ServerOverviewPage } from "@/pages/server/overview"
+import { ServerReinstallPage } from "@/pages/server/reinstall"
 import { ServerSchedulesPage } from "@/pages/server/schedules"
 import { ServerSettingsPage } from "@/pages/server/settings"
 import { ServerSnapshotsPage } from "@/pages/server/snapshots"
@@ -171,6 +174,18 @@ const accountRoute = createRoute({
   component: AccountPage,
 })
 
+const accountNotificationsRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/account/notifications",
+  component: AccountNotificationsPage,
+})
+
+const accountBillingRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/account/billing",
+  component: AccountBillingPage,
+})
+
 const checkoutRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: "/checkout/$orderId",
@@ -256,6 +271,12 @@ const serverSchedulesRoute = createRoute({
   component: ServerSchedulesPage,
 })
 
+const serverReinstallRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/reinstall",
+  component: ServerReinstallPage,
+})
+
 const routeTree = rootRoute.addChildren([
   publicLayoutRoute.addChildren([
     homeRoute,
@@ -275,6 +296,8 @@ const routeTree = rootRoute.addChildren([
     serversRoute,
     createServerRoute,
     accountRoute,
+    accountNotificationsRoute,
+    accountBillingRoute,
     checkoutRoute,
   ]),
   serverLayoutRoute.addChildren([
@@ -290,6 +313,7 @@ const routeTree = rootRoute.addChildren([
     serverNetworkRoute,
     serverSnapshotsRoute,
     serverSchedulesRoute,
+    serverReinstallRoute,
   ]),
 ])
 

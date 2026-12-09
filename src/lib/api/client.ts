@@ -210,10 +210,33 @@ export async function request<T>(
   return (await response.text()) as T
 }
 
+export async function requestBlob(path: string): Promise<Blob> {
+  let response = await execute(
+    path,
+    { method: "GET" },
+    readSession()?.accessToken ?? null
+  )
+
+  if (response.status === 401) {
+    const refreshed = await refreshSession()
+    if (!refreshed) {
+      clearSession()
+      redirectToLogin()
+    } else {
+      response = await execute(path, { method: "GET" }, refreshed.accessToken)
+    }
+  }
+
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+
+  return response.blob()
+}
+
 export const api = {
   get: <T>(path: string, options?: Omit<RequestOptions, "method" | "body">) =>
-    request<T>(path, { ...options, method: "GET" }),
-  post: <T>(
+    request<T>(path, { ...options, method: "GET" }),  post: <T>(
     path: string,
     body?: unknown,
     options?: Omit<RequestOptions, "method" | "body">

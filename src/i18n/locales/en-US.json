@@ -237,7 +237,54 @@
     "language": "Language",
     "theme": "Appearance",
     "security": "Security",
-    "securityHint": "Password and sign-in methods will be editable in a later release."
+    "securityHint": "Manage your password and account security.",
+    "profileSaved": "Profile saved.",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "passwordHint": "At least 8 characters with letters and numbers.",
+    "passwordMismatch": "The new passwords do not match.",
+    "passwordTooShort": "New password must be at least 8 characters.",
+    "passwordChanged": "Password changed.",
+    "notifications": {
+      "title": "Notifications",
+      "description": "Messages about your account and servers.",
+      "empty": "No notifications yet.",
+      "item": "Notification",
+      "unread": "Unread",
+      "unreadCount": "{count, plural, one {# unread} other {# unread}}",
+      "markRead": "Mark as read",
+      "markAll": "Mark all read",
+      "delete": "Delete",
+      "clear": "Clear all",
+      "clearTitle": "Clear notifications",
+      "clearDescription":
+        "Clear all notifications? This cannot be undone."
+    },
+    "billing": {
+      "title": "Billing",
+      "description": "Review subscriptions, invoices and wallet balance.",
+      "balance": "Balance",
+      "promoBalance": "Promo balance",
+      "subscriptions": "Subscriptions",
+      "subscriptionsHint": "Subscription status for your servers.",
+      "emptySubscriptions": "No subscriptions yet.",
+      "invoices": "Invoices",
+      "invoicesHint": "Outstanding and historical invoices.",
+      "emptyInvoices": "No invoices yet.",
+      "plan": "Plan",
+      "server": "Server",
+      "status": "Status",
+      "periodEnd": "Renews",
+      "amount": "Amount",
+      "due": "Date",
+      "pay": "Pay with balance",
+      "receipt": "Receipt",
+      "payTitle": "Pay invoice",
+      "payDescription":
+        "Pay {amount} from your account balance?"
+    }
   },
   "server": {
     "back": "Back to servers",
@@ -435,6 +482,27 @@
       "restartEnabled": "Restart after a crash",
       "restartInterval": "Minimum restart interval (seconds)",
       "restartPerHour": "Max restarts per hour"
+    },
+    "reinstall": {
+      "title": "Reinstall server",
+      "description": "Reinstall the server environment with a template.",
+      "current": "Current configuration",
+      "template": "Template",
+      "noTemplates": "No templates available for this game.",
+      "preserveFiles": "Keep server files",
+      "preserveFilesHint":
+        "Turning this off wipes server files. Back up first.",
+      "startAfter": "Start after installation",
+      "reason": "Reason (optional)",
+      "reasonPlaceholder": "e.g. switching server version",
+      "action": "Reinstall server",
+      "confirmTitle": "Confirm reinstall",
+      "confirmKeep":
+        "The environment will be reinstalled and server files will be kept. Continue?",
+      "confirmWipe":
+        "The environment will be reinstalled and server files will be deleted. This cannot be undone. Continue?",
+      "success":
+        "Reinstall queued. Check the installation progress shortly."
     },
     "network": {
       "title": "Network",

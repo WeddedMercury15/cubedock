@@ -134,6 +134,103 @@ export type User = {
   createdAt?: string
 }
 
+export type Notification = {
+  id: string
+  title?: string
+  message?: string
+  body?: string
+  severity?: string
+  type?: string
+  isRead?: boolean
+  readAt?: string
+  createdAt?: string
+  serverName?: string
+}
+
+export type NotificationListResponse = {
+  results: Notification[]
+  count: number
+  limit?: number
+  offset?: number
+}
+
+export type Wallet = {
+  balance?: string | number
+  promoBalance?: string | number
+  rechargedTotal?: string | number
+  currency?: string
+}
+
+export type Subscription = {
+  id: string
+  status: string
+  planName?: string
+  plan?: {
+    name?: string
+    priceMonthly?: string | number
+  }
+  serverName?: string
+  currentPeriodStart?: string
+  currentPeriodEnd?: string
+  autoRenew?: boolean
+  cancelledAt?: string
+}
+
+export type SubscriptionListResponse = {
+  results: Subscription[]
+  count: number
+  limit?: number
+  offset?: number
+}
+
+export type Invoice = {
+  id: string
+  status: string
+  planName?: string
+  serverName?: string
+  amount?: string | number
+  currency?: string
+  dueAt?: string
+  paidAt?: string
+  createdAt?: string
+}
+
+export type InvoiceListResponse = {
+  results: Invoice[]
+  count: number
+  limit?: number
+  offset?: number
+}
+
+export type TemplateVariable = {
+  key: string
+  userEditable?: boolean
+  defaultValue?: string | number | boolean
+  description?: string
+}
+
+export type ClientTemplate = {
+  id: string
+  name: string
+  description?: string
+  variables?: TemplateVariable[]
+}
+
+export type ClientTemplateListResponse = {
+  results: ClientTemplate[]
+  count?: number
+  limit?: number
+  offset?: number
+}
+
+export type ReinstallPayload = {
+  templateId?: string
+  variables?: Record<string, string>
+  preserveFiles: boolean
+  startAfterInstall: boolean
+  reason?: string
+}
+
 export type ServerStatus =
   | "running"
   | "stopped"
@@ -178,6 +275,8 @@ export type ServerDetail = ServerSummary & {
   }
   variables?: Record<string, string>
   startup?: string
+  template?: string
+  gameSlug?: string
 }
 
 export type ServerListResponse = {

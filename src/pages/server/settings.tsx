@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useNavigate, useParams } from "@tanstack/react-router"
-import { SaveIcon, Trash2Icon } from "lucide-react"
+import { Link, useNavigate, useParams } from "@tanstack/react-router"
+import { RotateCcwIcon, SaveIcon, Trash2Icon } from "lucide-react"
 
 import { ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -127,6 +127,30 @@ export function ServerSettingsPage() {
               {t("common.save")}
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("server.reinstall.title")}</CardTitle>
+          <CardDescription>
+            {t("server.reinstall.description")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            variant="outline"
+            size="sm"
+            render={
+              <Link
+                to="/server/$uuid/reinstall"
+                params={{ uuid: server.uuid }}
+              />
+            }
+          >
+            <RotateCcwIcon />
+            {t("server.reinstall.action")}
+          </Button>
         </CardContent>
       </Card>
 

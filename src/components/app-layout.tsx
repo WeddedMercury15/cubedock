@@ -1,6 +1,13 @@
 import { useEffect, useRef } from "react"
 import { Link, Outlet, useRouterState } from "@tanstack/react-router"
-import { LayoutDashboardIcon, LifeBuoyIcon, ServerIcon, UserIcon } from "lucide-react"
+import {
+  BellIcon,
+  LayoutDashboardIcon,
+  LifeBuoyIcon,
+  ReceiptIcon,
+  ServerIcon,
+  UserIcon,
+} from "lucide-react"
 
 import { LanguageSwitcher } from "@/components/language-switcher"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -41,16 +48,30 @@ export function AppLayout() {
     }
   }, [session, user, loadUser])
 
-  const title = pathname.startsWith("/account")
-    ? t("account.title")
-    : pathname.startsWith("/checkout")
-      ? t("checkout.title")
-      : pathname.startsWith("/servers/new")
-        ? t("create.title")
-        : t("servers.title")
+  const title = pathname.startsWith("/account/notifications")
+    ? t("account.notifications.title")
+    : pathname.startsWith("/account/billing")
+      ? t("account.billing.title")
+      : pathname.startsWith("/account")
+        ? t("account.title")
+        : pathname.startsWith("/checkout")
+          ? t("checkout.title")
+          : pathname.startsWith("/servers/new")
+            ? t("create.title")
+            : t("servers.title")
 
   const items = [
     { to: "/servers", label: t("common.servers"), icon: ServerIcon },
+    {
+      to: "/account/notifications",
+      label: t("account.notifications.title"),
+      icon: BellIcon,
+    },
+    {
+      to: "/account/billing",
+      label: t("account.billing.title"),
+      icon: ReceiptIcon,
+    },
     { to: "/account", label: t("common.account"), icon: UserIcon },
     { to: "/help", label: t("common.help"), icon: LifeBuoyIcon },
     { to: "/status", label: t("common.status"), icon: LayoutDashboardIcon },
@@ -88,7 +109,11 @@ export function AppLayout() {
                 {items.map((item) => (
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton
-                      isActive={pathname.startsWith(item.to)}
+                      isActive={
+                        item.to === "/account"
+                          ? pathname === "/account"
+                          : pathname.startsWith(item.to)
+                      }
                       tooltip={item.label}
                       render={<Link to={item.to} />}
                     >

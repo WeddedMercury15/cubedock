@@ -7,6 +7,7 @@ import type {
   CreateServerResult,
   NetworkListResponse,
   PowerAction,
+  ReinstallPayload,
   RestartPolicy,
   ServerDetail,
   ServerListResponse,
@@ -177,5 +178,10 @@ export const serversApi = {
     api.post<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/snapshots/${encodeURIComponent(id)}/rollback/`,
       { reason }
+    ),
+  reinstall: (uuid: string, payload: ReinstallPayload) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/reinstall/`,
+      payload
     ),
 }
