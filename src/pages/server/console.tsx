@@ -47,6 +47,59 @@ function lineText(value: unknown) {
   return JSON.stringify(value)
 }
 
+const ESCAPE_SEQUENCE =
+  /^\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-_])/
+
+function createConsoleInput() {
+  let buffer = ""
+
+  return (data: string) => {
+    let writes = ""
+    let submit: string | null = null
+
+    for (let index = 0; index < data.length; ) {
+      if (data[index] === "\x1b") {
+        const match = ESCAPE_SEQUENCE.exec(data.slice(index))
+        index += match ? match[0].length : 1
+        continue
+      }
+
+      const char = data[index]
+      index += 1
+
+      if (char === "\r" || char === "\n") {
+        submit = buffer
+        buffer = ""
+        writes += "\r\n"
+        continue
+      }
+
+      if (char === "\x7f" || char === "\b") {
+        if (buffer.length > 0) {
+          buffer = buffer.slice(0, -1)
+          writes += "\b \b"
+        }
+        continue
+      }
+
+      if (char === "\x03") {
+        if (buffer.length > 0) {
+          writes += "\b \b".repeat(buffer.length)
+          buffer = ""
+        }
+        continue
+      }
+
+      if (char === "\t" || char >= " ") {
+        buffer += char
+        writes += char
+      }
+    }
+
+    return { writes, submit }
+  }
+}
+
 export function ServerConsolePage() {
   const { t } = useI18n()
   const { theme } = useTheme()
@@ -157,14 +210,16 @@ export function ServerConsolePage() {
         )
       })
 
+    const handleInput = createConsoleInput()
     const inputDisposable = term.onData((data) => {
-      if (/^\x1b\[\??[0-9;]*\$?[ycnR]$/.test(data)) {
-        return
+      const { writes, submit } = handleInput(data)
+      if (writes) {
+        term.write(writes)
       }
 
-      if (socket?.readyState === WebSocket.OPEN) {
+      if (submit && socket?.readyState === WebSocket.OPEN) {
         socket.send(
-          JSON.stringify({ event: "console:input", data: { input: data } })
+          JSON.stringify({ event: "console:input", data: { input: submit } })
         )
       }
     })
