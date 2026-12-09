@@ -34,6 +34,7 @@ import { ServerFilesPage } from "@/pages/server/files"
 import { ServerMetricsPage } from "@/pages/server/metrics"
 import { ServerNetworkPage } from "@/pages/server/network"
 import { ServerOverviewPage } from "@/pages/server/overview"
+import { ServerSchedulesPage } from "@/pages/server/schedules"
 import { ServerSettingsPage } from "@/pages/server/settings"
 import { ServerSnapshotsPage } from "@/pages/server/snapshots"
 import { ServerStartupPage } from "@/pages/server/startup"
@@ -247,6 +248,12 @@ const serverSnapshotsRoute = createRoute({
   getParentRoute: () => serverLayoutRoute,
   path: "/snapshots",
   component: ServerSnapshotsPage,
+})
+
+const serverSchedulesRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/schedules",
+  component: ServerSchedulesPage,
 })
 
 const routeTree = rootRoute.addChildren([
