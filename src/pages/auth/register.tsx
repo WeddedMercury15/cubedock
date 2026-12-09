@@ -20,6 +20,17 @@ import { useI18n } from "@/i18n"
 import { authApi } from "@/lib/api/auth"
 import { useAuthStore } from "@/stores/auth"
 
+function readInviteCode() {
+  const params = new URLSearchParams(window.location.search)
+  for (const key of ["ref", "aff", "invite", "code"]) {
+    const value = params.get(key)
+    if (value) {
+      return value
+    }
+  }
+  return ""
+}
+
 export function RegisterPage() {
   const { t } = useI18n()
   const navigate = useNavigate()
@@ -57,7 +68,7 @@ export function RegisterPage() {
       code: "",
       password: "",
       confirmPassword: "",
-      inviteCode: "",
+      inviteCode: readInviteCode(),
       agreement: false,
     },
   })

@@ -17,16 +17,22 @@ import { AccountBillingPage } from "@/pages/app/billing"
 import { AccountNotificationsPage } from "@/pages/app/notifications"
 import { CheckoutPage } from "@/pages/app/checkout"
 import { CreateServerPage } from "@/pages/app/create-server"
+import { PaymentReturnPage } from "@/pages/app/payment-return"
 import { ServersPage } from "@/pages/app/servers"
+import { SupportPage } from "@/pages/app/support"
 import { ForgotPasswordPage } from "@/pages/auth/forgot-password"
 import { LoginPage } from "@/pages/auth/login"
+import { NetdiskOAuthReturnPage } from "@/pages/auth/netdisk-oauth-return"
+import { OAuthCallbackPage } from "@/pages/auth/oauth-callback"
 import { RegisterPage } from "@/pages/auth/register"
 import { NotFoundPage } from "@/pages/not-found"
 import { DesktopPage } from "@/pages/desktop"
+import { ConsoleSharePage } from "@/pages/public/console-share"
 import { GamesPage } from "@/pages/public/games"
 import { HelpArticlePage } from "@/pages/public/help-article"
 import { HelpPage } from "@/pages/public/help"
 import { HomePage } from "@/pages/public/home"
+import { JoinPage } from "@/pages/public/join"
 import { LegalPage } from "@/pages/public/legal"
 import { PricingPage } from "@/pages/public/pricing"
 import { StatusPage } from "@/pages/public/status"
@@ -35,11 +41,13 @@ import { ServerAiPage } from "@/pages/server/ai"
 import { ServerBackupsPage } from "@/pages/server/backups"
 import { ServerConsolePage } from "@/pages/server/console"
 import { ServerDatabasesPage } from "@/pages/server/databases"
+import { ServerDesktopPage } from "@/pages/server/desktop"
+import { ServerFileEditRedirectPage } from "@/pages/server/file-edit"
 import { ServerFilesPage } from "@/pages/server/files"
 import { ServerMetricsPage } from "@/pages/server/metrics"
+import { ServerMgmtPanelsPage } from "@/pages/server/mgmt-panels"
 import { ServerNetworkPage } from "@/pages/server/network"
 import { ServerOverviewPage } from "@/pages/server/overview"
-import { ServerPlayersPage } from "@/pages/server/players"
 import { ServerPluginsPage } from "@/pages/server/plugins"
 import { ServerReinstallPage } from "@/pages/server/reinstall"
 import { ServerSchedulesPage } from "@/pages/server/schedules"
@@ -101,6 +109,14 @@ const pricingRoute = createRoute({
   component: PricingPage,
 })
 
+const buyRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/buy",
+  beforeLoad: () => {
+    throw redirect({ to: "/pricing" })
+  },
+})
+
 const helpRoute = createRoute({
   getParentRoute: () => publicLayoutRoute,
   path: "/help",
@@ -122,7 +138,34 @@ const statusRoute = createRoute({
 const legalRoute = createRoute({
   getParentRoute: () => publicLayoutRoute,
   path: "/legal/$slug",
+  beforeLoad: ({ params }) => {
+    const aliases: Record<string, string> = {
+      refund: "refund-policy",
+      terms: "terms-of-service",
+      privacy: "privacy-policy",
+    }
+    const alias = aliases[params.slug]
+    if (alias) {
+      throw redirect({
+        to: "/legal/$slug",
+        params: { slug: alias },
+        replace: true,
+      })
+    }
+  },
   component: LegalPage,
+})
+
+const joinRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/join/$token",
+  component: JoinPage,
+})
+
+const consoleShareRoute = createRoute({
+  getParentRoute: () => publicLayoutRoute,
+  path: "/console-share/$token",
+  component: ConsoleSharePage,
 })
 
 const authLayoutRoute = createRoute({
@@ -148,6 +191,18 @@ const forgotPasswordRoute = createRoute({
   getParentRoute: () => authLayoutRoute,
   path: "/forgot-password",
   component: ForgotPasswordPage,
+})
+
+const oauthCallbackRoute = createRoute({
+  getParentRoute: () => authLayoutRoute,
+  path: "/oauth/$provider/callback",
+  component: OAuthCallbackPage,
+})
+
+const netdiskOAuthReturnRoute = createRoute({
+  getParentRoute: () => authLayoutRoute,
+  path: "/netdisk/oauth/$provider",
+  component: NetdiskOAuthReturnPage,
 })
 
 const appLayoutRoute = createRoute({
@@ -197,6 +252,18 @@ const checkoutRoute = createRoute({
   component: CheckoutPage,
 })
 
+const supportRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/support",
+  component: SupportPage,
+})
+
+const paymentReturnRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/payments/return",
+  component: PaymentReturnPage,
+})
+
 const serverLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/server/$uuid",
@@ -208,6 +275,13 @@ const desktopRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/desktop",
   component: DesktopPage,
+  beforeLoad: requireAuth,
+})
+
+const serverDesktopRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/server/$uuid/desktop",
+  component: ServerDesktopPage,
   beforeLoad: requireAuth,
 })
 
@@ -226,7 +300,24 @@ const serverConsoleRoute = createRoute({
 const serverFilesRoute = createRoute({
   getParentRoute: () => serverLayoutRoute,
   path: "/files",
+  validateSearch: z.object({
+    path: z.string().optional(),
+    open: z.string().optional(),
+  }),
   component: ServerFilesPage,
+})
+
+const serverFileEditRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/files/edit",
+  validateSearch: z.object({ path: z.string().optional() }),
+  component: ServerFileEditRedirectPage,
+})
+
+const serverMgmtPanelsRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/mgmt-panels/{-$panelId}",
+  component: ServerMgmtPanelsPage,
 })
 
 const serverMetricsRoute = createRoute({
@@ -298,7 +389,25 @@ const serverDatabasesRoute = createRoute({
 const serverPlayersRoute = createRoute({
   getParentRoute: () => serverLayoutRoute,
   path: "/players",
-  component: ServerPlayersPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/server/$uuid/mgmt-panels/{-$panelId}",
+      params: { uuid: params.uuid, panelId: "minecraft-players" },
+      replace: true,
+    })
+  },
+})
+
+const serverLegacyDstRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/dst",
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/server/$uuid/mgmt-panels/{-$panelId}",
+      params: { uuid: params.uuid, panelId: "dst-control" },
+      replace: true,
+    })
+  },
 })
 
 const serverPluginsRoute = createRoute({
@@ -318,15 +427,20 @@ const routeTree = rootRoute.addChildren([
     homeRoute,
     gamesRoute,
     pricingRoute,
+    buyRoute,
     helpRoute,
     helpArticleRoute,
     statusRoute,
     legalRoute,
+    joinRoute,
+    consoleShareRoute,
   ]),
   authLayoutRoute.addChildren([
     loginRoute,
     registerRoute,
     forgotPasswordRoute,
+    oauthCallbackRoute,
+    netdiskOAuthReturnRoute,
   ]),
   appLayoutRoute.addChildren([
     serversRoute,
@@ -335,11 +449,15 @@ const routeTree = rootRoute.addChildren([
     accountNotificationsRoute,
     accountBillingRoute,
     checkoutRoute,
+    supportRoute,
+    paymentReturnRoute,
   ]),
   serverLayoutRoute.addChildren([
     serverIndexRoute,
     serverConsoleRoute,
     serverFilesRoute,
+    serverFileEditRoute,
+    serverMgmtPanelsRoute,
     serverMetricsRoute,
     serverBackupsRoute,
     serverActivityRoute,
@@ -352,10 +470,12 @@ const routeTree = rootRoute.addChildren([
     serverReinstallRoute,
     serverDatabasesRoute,
     serverPlayersRoute,
+    serverLegacyDstRoute,
     serverPluginsRoute,
     serverAiRoute,
   ]),
   desktopRoute,
+  serverDesktopRoute,
 ])
 
 export const router = createRouter({

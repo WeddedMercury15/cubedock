@@ -5,8 +5,22 @@ import type {
   Wallet,
 } from "./types"
 
+export type PaymentAttempt = {
+  id: string
+  status?: string
+  method?: string
+  amount?: string | number
+  currency?: string
+  createdAt?: string
+  paidAt?: string
+}
+
 export const billingApi = {
   wallet: () => api.get<Wallet>("/api/client/wallet/"),
+  paymentAttempt: (id: string) =>
+    api.get<PaymentAttempt>(
+      `/api/client/payment-attempts/${encodeURIComponent(id)}/`
+    ),
   subscriptions: () =>
     api.get<SubscriptionListResponse>("/api/client/subscriptions/", {
       query: { limit: 50 },

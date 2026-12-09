@@ -101,6 +101,32 @@ export type Catalog = {
   recommendedPlanSlug?: string
 }
 
+export type PublicJoinInfo = {
+  serverName?: string
+  gameSlug?: string
+  gameName?: string
+  gameVersion?: string
+  templateName?: string
+  address?: string
+  status?: string
+  connectivity?: {
+    status?: string
+    reachable?: boolean
+    latencyMs?: number
+    playersOnline?: number | null
+    version?: string
+    error?: string
+  }
+}
+
+export type ConsoleShare = {
+  content?: string
+  lineCount?: number
+  expiresAt?: string
+  createdAt?: string
+  serverName?: string
+}
+
 export type HelpArticleSummary = {
   id: string
   slug: string

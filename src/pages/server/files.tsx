@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useParams } from "@tanstack/react-router"
+import { useParams, useSearch } from "@tanstack/react-router"
 import {
   ChevronRightIcon,
   DownloadIcon,
@@ -78,11 +78,16 @@ export function ServerFilesPage() {
     (theme === "system" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches)
   const params = useParams({ strict: false }) as { uuid?: string }
+  const search = useSearch({ strict: false }) as {
+    path?: string
+    open?: string
+  }
   const uuid = params.uuid ?? ""
   const queryClient = useQueryClient()
   const uploadInputRef = useRef<HTMLInputElement>(null)
+  const openedFromQuery = useRef(false)
 
-  const [path, setPath] = useState("/")
+  const [path, setPath] = useState(() => search.path || "/")
   const [prompt, setPrompt] = useState<PromptState>(null)
   const [promptValue, setPromptValue] = useState("")
   const [editing, setEditing] = useState<{ entry: RemoteFile; path: string } | null>(null)
@@ -103,6 +108,23 @@ export function ServerFilesPage() {
     enabled: Boolean(uuid && editing),
     staleTime: 0,
   })
+
+  useEffect(() => {
+    if (openedFromQuery.current || !search.open || !uuid) {
+      return
+    }
+    openedFromQuery.current = true
+    const filePath = joinPath(search.path || "/", search.open)
+    setEditing({
+      entry: {
+        name: search.open,
+        path: filePath,
+        isDir: false,
+        size: 0,
+      },
+      path: filePath,
+    })
+  }, [search.open, search.path, uuid])
 
   useEffect(() => {
     if (editing && content.data !== undefined) {

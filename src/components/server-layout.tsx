@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router"
 import {
   ActivityIcon,
+  AppWindowIcon,
   ArchiveIcon,
   BotIcon,
   CalendarClockIcon,
@@ -17,6 +18,7 @@ import {
   FileIcon,
   LayoutDashboardIcon,
   LineChartIcon,
+  MonitorIcon,
   NetworkIcon,
   PlayIcon,
   PuzzleIcon,
@@ -96,94 +98,94 @@ export function ServerLayout() {
       active: pathname === `/server/${uuid}`,
     },
     {
-      to: `/server/${uuid}/console`,
-      label: t("common.console"),
-      icon: TerminalIcon,
-      active: pathname.startsWith(`/server/${uuid}/console`),
-    },
-    {
       to: `/server/${uuid}/ai`,
-      label: t("server.ai.title"),
+      label: t("server.tabs.ai"),
       icon: BotIcon,
       active: pathname.startsWith(`/server/${uuid}/ai`),
     },
     {
-      to: `/server/${uuid}/metrics`,
-      label: t("server.metrics.title"),
-      icon: LineChartIcon,
-      active: pathname.startsWith(`/server/${uuid}/metrics`),
+      to: `/server/${uuid}/console`,
+      label: t("server.tabs.console"),
+      icon: TerminalIcon,
+      active: pathname.startsWith(`/server/${uuid}/console`),
     },
     {
       to: `/server/${uuid}/files`,
-      label: t("common.files"),
+      label: t("server.tabs.files"),
       icon: FileIcon,
       active: pathname.startsWith(`/server/${uuid}/files`),
     },
     {
-      to: `/server/${uuid}/databases`,
-      label: t("server.databases.title"),
-      icon: DatabaseIcon,
-      active: pathname.startsWith(`/server/${uuid}/databases`),
-    },
-    {
-      to: `/server/${uuid}/players`,
-      label: t("server.players.title"),
-      icon: UsersIcon,
-      active: pathname.startsWith(`/server/${uuid}/players`),
-    },
-    {
       to: `/server/${uuid}/plugins`,
-      label: t("server.plugins.title"),
+      label: t("server.tabs.plugins"),
       icon: PuzzleIcon,
       active: pathname.startsWith(`/server/${uuid}/plugins`),
     },
     {
+      to: `/server/${uuid}/mgmt-panels`,
+      label: t("server.tabs.mgmtPanels"),
+      icon: AppWindowIcon,
+      active: pathname.startsWith(`/server/${uuid}/mgmt-panels`),
+    },
+    {
       to: `/server/${uuid}/backups`,
-      label: t("server.backups.title"),
+      label: t("server.tabs.backups"),
       icon: ArchiveIcon,
       active: pathname.startsWith(`/server/${uuid}/backups`),
     },
     {
-      to: `/server/${uuid}/snapshots`,
-      label: t("server.snapshots.title"),
-      icon: HistoryIcon,
-      active: pathname.startsWith(`/server/${uuid}/snapshots`),
-    },
-    {
-      to: `/server/${uuid}/schedules`,
-      label: t("server.schedules.title"),
-      icon: CalendarClockIcon,
-      active: pathname.startsWith(`/server/${uuid}/schedules`),
-    },
-    {
-      to: `/server/${uuid}/activity`,
-      label: t("server.activity.title"),
-      icon: ActivityIcon,
-      active: pathname.startsWith(`/server/${uuid}/activity`),
-    },
-    {
-      to: `/server/${uuid}/settings`,
-      label: t("server.settings.title"),
-      icon: SettingsIcon,
-      active: pathname.startsWith(`/server/${uuid}/settings`),
-    },
-    {
       to: `/server/${uuid}/subusers`,
-      label: t("server.subusers.title"),
+      label: t("server.tabs.subusers"),
       icon: UsersIcon,
       active: pathname.startsWith(`/server/${uuid}/subusers`),
     },
     {
+      to: `/server/${uuid}/settings`,
+      label: t("server.tabs.settings"),
+      icon: SettingsIcon,
+      active: pathname.startsWith(`/server/${uuid}/settings`),
+    },
+    {
+      to: `/server/${uuid}/databases`,
+      label: t("server.tabs.databases"),
+      icon: DatabaseIcon,
+      active: pathname.startsWith(`/server/${uuid}/databases`),
+    },
+    {
+      to: `/server/${uuid}/snapshots`,
+      label: t("server.tabs.snapshots"),
+      icon: HistoryIcon,
+      active: pathname.startsWith(`/server/${uuid}/snapshots`),
+    },
+    {
+      to: `/server/${uuid}/network`,
+      label: t("server.tabs.network"),
+      icon: NetworkIcon,
+      active: pathname.startsWith(`/server/${uuid}/network`),
+    },
+    {
+      to: `/server/${uuid}/schedules`,
+      label: t("server.tabs.schedules"),
+      icon: CalendarClockIcon,
+      active: pathname.startsWith(`/server/${uuid}/schedules`),
+    },
+    {
       to: `/server/${uuid}/startup`,
-      label: t("server.startup.title"),
+      label: t("server.tabs.startup"),
       icon: SlidersHorizontalIcon,
       active: pathname.startsWith(`/server/${uuid}/startup`),
     },
     {
-      to: `/server/${uuid}/network`,
-      label: t("server.network.title"),
-      icon: NetworkIcon,
-      active: pathname.startsWith(`/server/${uuid}/network`),
+      to: `/server/${uuid}/activity`,
+      label: t("server.tabs.activity"),
+      icon: ActivityIcon,
+      active: pathname.startsWith(`/server/${uuid}/activity`),
+    },
+    {
+      to: `/server/${uuid}/metrics`,
+      label: t("server.tabs.metrics"),
+      icon: LineChartIcon,
+      active: pathname.startsWith(`/server/${uuid}/metrics`),
     },
   ]
 
@@ -254,6 +256,14 @@ export function ServerLayout() {
           <span className="truncate text-sm font-medium">{server.name}</span>
           <StatusBadge status={server.status} />
           <div className="ml-auto flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("desktop.title")}
+              render={<Link to="/server/$uuid/desktop" params={{ uuid }} />}
+            >
+              <MonitorIcon />
+            </Button>
             <Button
               size="sm"
               variant={isRunning ? "outline" : "default"}

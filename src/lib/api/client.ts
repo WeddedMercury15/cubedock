@@ -8,7 +8,7 @@ import {
 type QueryValue = string | number | boolean | null | undefined
 
 export type RequestOptions = {
-  method?: "GET" | "POST" | "PATCH" | "DELETE"
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
   body?: unknown
   query?: Record<string, QueryValue>
   auth?: boolean
@@ -246,6 +246,11 @@ export const api = {
     body?: unknown,
     options?: Omit<RequestOptions, "method" | "body">
   ) => request<T>(path, { ...options, method: "PATCH", body }),
+  put: <T>(
+    path: string,
+    body?: unknown,
+    options?: Omit<RequestOptions, "method" | "body">
+  ) => request<T>(path, { ...options, method: "PUT", body }),
   delete: <T>(path: string, options?: Omit<RequestOptions, "method">) =>
     request<T>(path, { ...options, method: "DELETE" }),
 }

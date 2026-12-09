@@ -2,7 +2,7 @@ import { create } from "zustand"
 
 import { accountApi } from "@/lib/api/account"
 import { authApi, type RegisterPayload } from "@/lib/api/auth"
-import type { User } from "@/lib/api/types"
+import type { AuthTokens, User } from "@/lib/api/types"
 import {
   clearSession,
   readSession,
@@ -17,6 +17,7 @@ type AuthState = {
   status: "loading" | "authenticated" | "guest"
   login: (username: string, password: string) => Promise<User | null>
   register: (payload: RegisterPayload) => Promise<User | null>
+  adoptSession: (tokens: AuthTokens) => Promise<User | null>
   loadUser: () => Promise<User | null>
   setUser: (user: User) => void
   logout: () => Promise<void>
@@ -50,6 +51,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return null
     }
 
+    writeSession({
+      accessToken: tokens.access,
+      refreshToken: tokens.refresh ?? null,
+    })
+    let user: User | null = null
+    try {
+      user = await accountApi.me()
+    } catch {
+      user = null
+    }
+    set({ user, status: "authenticated" })
+    return user
+  },
+  adoptSession: async (tokens) => {
     writeSession({
       accessToken: tokens.access,
       refreshToken: tokens.refresh ?? null,

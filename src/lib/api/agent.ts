@@ -28,6 +28,11 @@ async function getToken(uuid: string, force = false): Promise<CachedToken> {
   return entries
 }
 
+export async function agentToken(uuid: string) {
+  const { token } = await getToken(uuid)
+  return token
+}
+
 function buildUrl(
   baseUrl: string | undefined,
   uuid: string,
