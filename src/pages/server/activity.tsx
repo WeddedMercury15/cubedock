@@ -308,6 +308,27 @@ export function ServerActivityPage() {
     return Array.from(actions).sort()
   }, [rows, applied.action])
 
+  const actionItems = useMemo(() => {
+    const items: Record<string, string> = {
+      all: t("server.activity.allActions"),
+    }
+    for (const action of actionOptions) {
+      items[action] = activityLabel(action, language)
+    }
+    return items
+  }, [actionOptions, language, t])
+
+  const rangeItems = useMemo(
+    () =>
+      Object.fromEntries(
+        RANGE_OPTIONS.map((option) => [
+          option.value,
+          t(`server.activity.${option.label}` as MessageKey),
+        ])
+      ),
+    [t]
+  )
+
   const groups = useMemo(() => {
     const time = new Intl.DateTimeFormat(language, {
       hour: "2-digit",
@@ -396,6 +417,7 @@ export function ServerActivityPage() {
             />
           </div>
           <Select
+            items={actionItems}
             value={draft.action || "all"}
             onValueChange={(value) => {
               const next = {
@@ -435,6 +457,7 @@ export function ServerActivityPage() {
             }}
           />
           <Select
+            items={rangeItems}
             value={draft.range}
             onValueChange={(value) => {
               const next = {

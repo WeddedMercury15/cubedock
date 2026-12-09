@@ -93,6 +93,16 @@ export function ServerMgmtPanelsPage() {
   )
 
   const active = installed.find((panel) => panel.id === selected) ?? installed[0]
+  const activeVersionItems = Object.fromEntries(
+    (active?.packageVersions ?? []).map((version) => [
+      version.version,
+      `v${version.version}${
+        version.recommended
+          ? ` · ${t("server.mgmtPanels.versionRecommended")}`
+          : ""
+      }`,
+    ])
+  )
 
   useEffect(() => {
     if (selected && installed.some((panel) => panel.id === selected)) {
@@ -325,6 +335,7 @@ export function ServerMgmtPanelsPage() {
               <div className="ml-auto flex items-center gap-2">
                 {active.packageVersions && active.packageVersions.length > 1 && (
                   <Select
+                    items={activeVersionItems}
                     value={active.installedPackageVersion || ""}
                     onValueChange={(value) => {
                       if (!value || value === active.installedPackageVersion) {
@@ -502,6 +513,16 @@ function InstallRow({
     versions[0]?.version ??
     ""
   const [version, setVersion] = useState(recommended)
+  const versionItems = Object.fromEntries(
+    versions.map((item) => [
+      item.version,
+      `v${item.version}${
+        item.recommended
+          ? ` · ${t("server.mgmtPanels.versionRecommended")}`
+          : ""
+      }`,
+    ])
+  )
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
@@ -519,7 +540,11 @@ function InstallRow({
         )}
       </div>
       {versions.length > 1 && (
-        <Select value={version} onValueChange={(value) => setVersion(value ?? "")}>
+        <Select
+          items={versionItems}
+          value={version}
+          onValueChange={(value) => setVersion(value ?? "")}
+        >
           <SelectTrigger className="w-36" size="sm">
             <SelectValue />
           </SelectTrigger>

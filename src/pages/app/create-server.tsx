@@ -66,6 +66,19 @@ export function CreateServerPage() {
   )
   const selectedPlan = plans.find((plan) => plan.slug === planSlug)
 
+  const gameItems = Object.fromEntries(
+    games.map((game) => [game.slug, game.name])
+  )
+  const templateItems = Object.fromEntries(
+    templates.map((template) => [template.id, template.name])
+  )
+  const planItems = Object.fromEntries(
+    plans.map((plan) => [
+      plan.slug,
+      `${plan.name} · ${formatMoney(plan.priceMonthly)}${t("common.perMonth")}`,
+    ])
+  )
+
   useEffect(() => {
     if (!catalog.data) {
       return
@@ -174,6 +187,7 @@ export function CreateServerPage() {
               <Field>
                 <FieldLabel>{t("create.game")}</FieldLabel>
                 <Select
+                  items={gameItems}
                   value={gameSlug}
                   onValueChange={(value) => setGameSlug(value ?? "")}
                 >
@@ -195,6 +209,7 @@ export function CreateServerPage() {
               <Field>
                 <FieldLabel>{t("create.template")}</FieldLabel>
                 <Select
+                  items={templateItems}
                   value={templateId}
                   onValueChange={(value) => setTemplateId(value ?? "")}
                 >
@@ -216,6 +231,7 @@ export function CreateServerPage() {
               <Field>
                 <FieldLabel>{t("create.plan")}</FieldLabel>
                 <Select
+                  items={planItems}
                   value={planSlug}
                   onValueChange={(value) => setPlanSlug(value ?? "")}
                 >

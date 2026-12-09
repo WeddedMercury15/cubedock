@@ -409,6 +409,19 @@ function ComposeTicketDialog({
     enabled: open,
   })
 
+  const categoryItems = Object.fromEntries(
+    TICKET_CATEGORIES.map((item) => [
+      item,
+      t(`support.ticketCategory.${item}` as MessageKey),
+    ])
+  )
+  const serverItems = {
+    none: t("support.serverNone"),
+    ...Object.fromEntries(
+      (servers.data?.results ?? []).map((server) => [server.uuid, server.name])
+    ),
+  }
+
   const create = useMutation({
     mutationFn: () =>
       supportApi.create({
@@ -461,6 +474,7 @@ function ComposeTicketDialog({
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium">{t("support.categoryLabel")}</span>
               <Select
+                items={categoryItems}
                 value={category}
                 onValueChange={(value) => setCategory(value ?? "technical")}
               >
@@ -481,6 +495,7 @@ function ComposeTicketDialog({
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium">{t("support.serverLabel")}</span>
               <Select
+                items={serverItems}
                 value={serverId}
                 onValueChange={(value) => setServerId(value ?? "none")}
               >

@@ -44,6 +44,15 @@ export function ServersPage() {
   const [status, setStatus] = useState("all")
   const deferredSearch = useDeferredValue(search)
 
+  const statusItems = Object.fromEntries(
+    statuses.map((value) => [
+      value,
+      value === "all"
+        ? t("common.all")
+        : t(`servers.status.${value}` as MessageKey),
+    ])
+  )
+
   const query = useQuery({
     queryKey: ["servers", deferredSearch, status],
     queryFn: () =>
@@ -80,7 +89,11 @@ export function ServersPage() {
             className="pl-8"
           />
         </div>
-        <Select value={status} onValueChange={(value) => setStatus(value ?? "all")}>
+        <Select
+          items={statusItems}
+          value={status}
+          onValueChange={(value) => setStatus(value ?? "all")}
+        >
           <SelectTrigger className="w-36">
             <SelectValue />
           </SelectTrigger>
