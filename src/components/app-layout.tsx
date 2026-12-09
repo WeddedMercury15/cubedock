@@ -29,7 +29,6 @@ import { Separator } from "@/components/ui/separator"
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -145,12 +144,6 @@ export function AppLayout() {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter>
-          <div className="flex items-center gap-2 rounded-lg border p-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-            <span className="size-1.5 rounded-full bg-primary" />
-            {t("common.appName")} · v0.1
-          </div>
-        </SidebarFooter>
       </Sidebar>
       <SidebarInset>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4">
