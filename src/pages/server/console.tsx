@@ -16,25 +16,25 @@ import "@xterm/xterm/css/xterm.css"
 
 type ConnectionState = "connecting" | "connected" | "disconnected" | "error"
 
-function socketUrl(uuid: string, token: string) {
-  const path = `/server/${uuid}/api/console/ws`
+function socketUrl(uuid: string, token: string, consoleWsUrl?: string) {
   if (window.location.origin === "https://cubedock.cn") {
-    return `wss://console.cubedock.cn${path}`
+    return `wss://console.cubedock.cn/server/${uuid}/api/console/ws`
   }
 
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
-  return `${protocol}//${window.location.host}/ws-proxy${path}?token=${encodeURIComponent(token)}`
+  const url = new URL(
+    consoleWsUrl || `/server/${uuid}/api/console/ws`,
+    window.location.origin
+  )
+  url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
+  url.searchParams.set("token", token)
+  return url.toString()
 }
 
-function openSocket(uuid: string, token: string) {
-  if (window.location.origin === "https://cubedock.cn") {
-    return new WebSocket(socketUrl(uuid, token), [
-      "np.console",
-      `np.jwt.${token}`,
-    ])
-  }
-
-  return new WebSocket(socketUrl(uuid, token))
+function openSocket(uuid: string, token: string, consoleWsUrl?: string) {
+  return new WebSocket(socketUrl(uuid, token, consoleWsUrl), [
+    "np.console",
+    `np.jwt.${token}`,
+  ])
 }
 
 function lineText(value: unknown) {
@@ -94,7 +94,7 @@ export function ServerConsolePage() {
           return
         }
 
-        socket = openSocket(uuid, data.token)
+        socket = openSocket(uuid, data.token, data.consoleWsUrl)
 
         socket.onopen = () => {
           setConnection("connected")
@@ -158,8 +158,14 @@ export function ServerConsolePage() {
       })
 
     const inputDisposable = term.onData((data) => {
+      if (/^\x1b\[\??[0-9;]*\$?[ycnR]$/.test(data)) {
+        return
+      }
+
       if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ event: "console:input", data: { input: data } }))
+        socket.send(
+          JSON.stringify({ event: "console:input", data: { input: data } })
+        )
       }
     })
 

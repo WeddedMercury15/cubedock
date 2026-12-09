@@ -195,6 +195,15 @@ export type ConsoleToken = {
   token: string
   expiresAt?: string
   url?: string
+  permissions?: string[]
+  suspendedReadonly?: boolean
+  ttlSeconds?: number
+  serverId?: string
+  agentBaseUrl?: string
+  wsUrl?: string
+  consoleWsUrl?: string
+  statsWsUrl?: string
+  vncWsUrl?: string
 }
 
 export type CreateServerPayload = {

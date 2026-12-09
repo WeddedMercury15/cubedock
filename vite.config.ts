@@ -2,28 +2,36 @@ import { resolve } from "node:path"
 import type { IncomingMessage } from "node:http"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig } from "vite"
+import { defineConfig, type ProxyOptions } from "vite"
 
-const proxy = {
+function bypassHtml(req: IncomingMessage) {
+  const accept = req.headers.accept
+  if (typeof accept === "string" && accept.includes("text/html")) {
+    return "/index.html"
+  }
+}
+
+const consoleProxy: ProxyOptions = {
+  target: "https://cubedock.cn",
+  changeOrigin: true,
+  ws: true,
+  configure: (proxy) => {
+    proxy.on("proxyReqWs", (proxyReq) => {
+      proxyReq.setHeader("origin", "https://cubedock.cn")
+    })
+  },
+  bypass: bypassHtml,
+}
+
+const proxy: Record<string, ProxyOptions> = {
   "/api": { target: "https://cubedock.cn", changeOrigin: true },
   "/games": {
     target: "https://cubedock.cn",
     changeOrigin: true,
-    bypass: (req: IncomingMessage) => {
-      const accept = req.headers.accept
-      if (typeof accept === "string" && accept.includes("text/html")) {
-        return "/index.html"
-      }
-    },
+    bypass: bypassHtml,
   },
   "/uploads": { target: "https://cubedock.cn", changeOrigin: true },
-  "/ws-proxy": {
-    target: "https://console.cubedock.cn",
-    changeOrigin: true,
-    ws: true,
-    headers: { Origin: "https://cubedock.cn" },
-    rewrite: (path: string) => path.replace(/^\/ws-proxy/, ""),
-  },
+  "/server": consoleProxy,
 }
 
 // https://vite.dev/config/
