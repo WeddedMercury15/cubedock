@@ -177,6 +177,7 @@ export type ServerDetail = ServerSummary & {
     name?: string
   }
   variables?: Record<string, string>
+  startup?: string
 }
 
 export type ServerListResponse = {
@@ -246,3 +247,157 @@ export type ServerOrder = {
 }
 
 export type PowerAction = "start" | "stop" | "restart" | "kill"
+
+export type MetricPoint = {
+  t: string
+  cpuPercent: number
+  cpuPercentMax?: number
+  memoryBytes: number
+  memoryBytesMax?: number
+  diskUsedBytes: number
+  rxBytes: number
+  txBytes: number
+  rxRateBps: number
+  txRateBps: number
+  rxRateMaxBps?: number
+  txRateMaxBps?: number
+  blkReadRateBps?: number
+  blkWriteRateBps?: number
+  blkReadRateMaxBps?: number
+  blkWriteRateMaxBps?: number
+}
+
+export type ServerMetrics = {
+  points: MetricPoint[]
+  resolution?: string
+  intervalSeconds?: number
+  totals?: {
+    rxBytes?: number
+    txBytes?: number
+  }
+}
+
+export type Backup = {
+  id: string
+  name: string
+  status: string
+  createdAt?: string
+  completedAt?: string
+  sizeBytes?: number
+  isLocked?: boolean
+}
+
+export type BackupListResponse = {
+  results: Backup[]
+  count: number
+  limit?: number
+  offset?: number
+  totals?: Record<string, number>
+  facets?: {
+    statuses?: {
+      key?: string
+      count?: number
+    }[]
+  }
+}
+
+export type ActivityLog = {
+  id: string
+  action?: string
+  event?: string
+  actorLabel?: string
+  username?: string
+  actorType?: string
+  ip?: string
+  createdAt?: string
+  timestamp?: string
+  metadata?: Record<string, unknown>
+}
+
+export type ActivityListResponse = {
+  results: ActivityLog[]
+  count: number
+  limit?: number
+  offset?: number
+}
+
+export type Subuser = {
+  id: string
+  username: string
+  permissions: string[]
+  createdAt?: string
+}
+
+export type SubuserListResponse = {
+  results: Subuser[]
+  count: number
+  limit?: number
+  offset?: number
+}
+
+export type ServerVariable = {
+  id: string
+  key: string
+  value: string
+  isManaged?: boolean
+  isTemplateVariable?: boolean
+  templateVariable?: {
+    userEditable?: boolean
+    label?: string
+    description?: string
+  }
+  createdAt?: string
+  updatedAt?: string
+}
+
+export type VariablesResponse =
+  | ServerVariable[]
+  | {
+      variables?: ServerVariable[]
+    }
+
+export type RestartPolicy = {
+  crashAutoRestart: boolean
+  minIntervalSeconds: number
+  maxRestartsPerHour: number
+}
+
+export type NetworkAllocation = {
+  id: string
+  ip: string
+  displayHost?: string
+  port: number
+  purpose?: string
+  protocol?: string
+  createdAt?: string
+}
+
+export type NetworkListResponse = {
+  results: NetworkAllocation[]
+  count: number
+  limit?: number
+  offset?: number
+  totals?: Record<string, number>
+  facets?: {
+    purposes?: unknown[]
+  }
+  pinned?: {
+    primary?: NetworkAllocation
+  }
+  pool?: Record<string, unknown> | null
+  reachability?: Record<string, unknown> | null
+}
+
+export type Snapshot = {
+  id: string
+  status: string
+  createdAt: string
+  sizeBytes?: number
+}
+
+export type SnapshotListResponse = {
+  results: Snapshot[]
+  count: number
+  limit?: number
+  offset?: number
+}

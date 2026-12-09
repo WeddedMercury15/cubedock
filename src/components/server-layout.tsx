@@ -7,14 +7,22 @@ import {
   useRouterState,
 } from "@tanstack/react-router"
 import {
+  ActivityIcon,
+  ArchiveIcon,
   ChevronLeftIcon,
   CopyIcon,
   FileIcon,
   LayoutDashboardIcon,
+  LineChartIcon,
+  NetworkIcon,
   PlayIcon,
   RotateCwIcon,
+  SettingsIcon,
+  SlidersHorizontalIcon,
   SquareIcon,
   TerminalIcon,
+  UsersIcon,
+  HistoryIcon,
 } from "lucide-react"
 
 import { ErrorState, LoadingState } from "@/components/page-state"
@@ -90,10 +98,58 @@ export function ServerLayout() {
       active: pathname.startsWith(`/server/${uuid}/console`),
     },
     {
+      to: `/server/${uuid}/metrics`,
+      label: t("server.metrics.title"),
+      icon: LineChartIcon,
+      active: pathname.startsWith(`/server/${uuid}/metrics`),
+    },
+    {
       to: `/server/${uuid}/files`,
       label: t("common.files"),
       icon: FileIcon,
       active: pathname.startsWith(`/server/${uuid}/files`),
+    },
+    {
+      to: `/server/${uuid}/backups`,
+      label: t("server.backups.title"),
+      icon: ArchiveIcon,
+      active: pathname.startsWith(`/server/${uuid}/backups`),
+    },
+    {
+      to: `/server/${uuid}/snapshots`,
+      label: t("server.snapshots.title"),
+      icon: HistoryIcon,
+      active: pathname.startsWith(`/server/${uuid}/snapshots`),
+    },
+    {
+      to: `/server/${uuid}/activity`,
+      label: t("server.activity.title"),
+      icon: ActivityIcon,
+      active: pathname.startsWith(`/server/${uuid}/activity`),
+    },
+    {
+      to: `/server/${uuid}/settings`,
+      label: t("server.settings.title"),
+      icon: SettingsIcon,
+      active: pathname.startsWith(`/server/${uuid}/settings`),
+    },
+    {
+      to: `/server/${uuid}/subusers`,
+      label: t("server.subusers.title"),
+      icon: UsersIcon,
+      active: pathname.startsWith(`/server/${uuid}/subusers`),
+    },
+    {
+      to: `/server/${uuid}/startup`,
+      label: t("server.startup.title"),
+      icon: SlidersHorizontalIcon,
+      active: pathname.startsWith(`/server/${uuid}/startup`),
+    },
+    {
+      to: `/server/${uuid}/network`,
+      label: t("server.network.title"),
+      icon: NetworkIcon,
+      active: pathname.startsWith(`/server/${uuid}/network`),
     },
   ]
 

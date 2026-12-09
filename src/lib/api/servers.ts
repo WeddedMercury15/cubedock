@@ -1,12 +1,20 @@
 import { ApiError, api } from "./client"
 import type {
+  ActivityListResponse,
+  BackupListResponse,
   ConsoleToken,
   CreateServerPayload,
   CreateServerResult,
+  NetworkListResponse,
   PowerAction,
+  RestartPolicy,
   ServerDetail,
   ServerListResponse,
+  ServerMetrics,
   ServerOrder,
+  SnapshotListResponse,
+  SubuserListResponse,
+  VariablesResponse,
 } from "./types"
 
 export const serversApi = {
@@ -47,5 +55,127 @@ export const serversApi = {
   consoleToken: (uuid: string) =>
     api.get<ConsoleToken>(
       `/api/client/servers/${encodeURIComponent(uuid)}/console-token/`
+    ),
+  metrics: (
+    uuid: string,
+    query: { start: string; end: string; bucketSeconds?: number }
+  ) =>
+    api.get<ServerMetrics>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/metrics/`,
+      { query }
+    ),
+  backups: (uuid: string, query?: { q?: string; limit?: number }) =>
+    api.get<BackupListResponse>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/backups/`,
+      { query }
+    ),
+  createBackup: (uuid: string, name: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/backups/`,
+      { name }
+    ),
+  restoreBackup: (uuid: string, id: string, reason = "") =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/backups/${encodeURIComponent(id)}/restore/`,
+      { reason }
+    ),
+  updateBackup: (
+    uuid: string,
+    id: string,
+    body: { name?: string; locked?: boolean }
+  ) =>
+    api.patch<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/backups/${encodeURIComponent(id)}/`,
+      body
+    ),
+  deleteBackup: (uuid: string, id: string) =>
+    api.delete<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/backups/${encodeURIComponent(id)}/`
+    ),
+  activity: (uuid: string, query?: { limit?: number; offset?: number }) =>
+    api.get<ActivityListResponse>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/activity/`,
+      { query }
+    ),
+  update: (uuid: string, body: Record<string, unknown>) =>
+    api.patch<ServerDetail>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/`,
+      body
+    ),
+  remove: (uuid: string, body?: Record<string, unknown>) =>
+    api.delete<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/`,
+      { body }
+    ),
+  subusers: (uuid: string) =>
+    api.get<SubuserListResponse>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/subusers/`
+    ),
+  addSubuser: (uuid: string, username: string, permissions: string[]) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/subusers/`,
+      { username, permissions }
+    ),
+  updateSubuser: (uuid: string, id: string, permissions: string[]) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/subusers/${encodeURIComponent(id)}/permissions/`,
+      { permissions }
+    ),
+  removeSubuser: (uuid: string, id: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/subusers/${encodeURIComponent(id)}/remove/`
+    ),
+  variables: (uuid: string) =>
+    api.get<VariablesResponse>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/variables/`,
+      { query: { limit: 250, offset: 0 } }
+    ),
+  saveVariables: (
+    uuid: string,
+    items: { key: string; value: string }[]
+  ) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/variables/`,
+      { items }
+    ),
+  deleteVariable: (uuid: string, id: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/variables/${encodeURIComponent(id)}/delete/`
+    ),
+  restartPolicy: (uuid: string) =>
+    api.get<RestartPolicy>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/restart-policy/`
+    ),
+  saveRestartPolicy: (uuid: string, body: RestartPolicy) =>
+    api.post<{ restartPolicy?: RestartPolicy }>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/restart-policy/`,
+      body
+    ),
+  network: (uuid: string) =>
+    api.get<NetworkListResponse>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/network/`
+    ),
+  addAllocation: (uuid: string, body: { purpose?: string } = {}) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/network/`,
+      body
+    ),
+  releaseAllocation: (uuid: string, id: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/network/${encodeURIComponent(id)}/release/`
+    ),
+  promoteAllocation: (uuid: string, id: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/network/${encodeURIComponent(id)}/promote/`
+    ),
+  snapshots: (uuid: string) =>
+    api.get<SnapshotListResponse>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/snapshots/`,
+      { query: { status: "completed", limit: 200, offset: 0 } }
+    ),
+  rollbackSnapshot: (uuid: string, id: string, reason = "") =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/snapshots/${encodeURIComponent(id)}/rollback/`,
+      { reason }
     ),
 }

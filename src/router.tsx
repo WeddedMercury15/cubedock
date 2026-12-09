@@ -27,9 +27,17 @@ import { HomePage } from "@/pages/public/home"
 import { LegalPage } from "@/pages/public/legal"
 import { PricingPage } from "@/pages/public/pricing"
 import { StatusPage } from "@/pages/public/status"
+import { ServerActivityPage } from "@/pages/server/activity"
+import { ServerBackupsPage } from "@/pages/server/backups"
 import { ServerConsolePage } from "@/pages/server/console"
 import { ServerFilesPage } from "@/pages/server/files"
+import { ServerMetricsPage } from "@/pages/server/metrics"
+import { ServerNetworkPage } from "@/pages/server/network"
 import { ServerOverviewPage } from "@/pages/server/overview"
+import { ServerSettingsPage } from "@/pages/server/settings"
+import { ServerSnapshotsPage } from "@/pages/server/snapshots"
+import { ServerStartupPage } from "@/pages/server/startup"
+import { ServerSubusersPage } from "@/pages/server/subusers"
 import { useAuthStore } from "@/stores/auth"
 
 export const queryClient = new QueryClient({
@@ -193,6 +201,54 @@ const serverFilesRoute = createRoute({
   component: ServerFilesPage,
 })
 
+const serverMetricsRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/metrics",
+  component: ServerMetricsPage,
+})
+
+const serverBackupsRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/backups",
+  component: ServerBackupsPage,
+})
+
+const serverActivityRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/activity",
+  component: ServerActivityPage,
+})
+
+const serverSettingsRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/settings",
+  component: ServerSettingsPage,
+})
+
+const serverSubusersRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/subusers",
+  component: ServerSubusersPage,
+})
+
+const serverStartupRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/startup",
+  component: ServerStartupPage,
+})
+
+const serverNetworkRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/network",
+  component: ServerNetworkPage,
+})
+
+const serverSnapshotsRoute = createRoute({
+  getParentRoute: () => serverLayoutRoute,
+  path: "/snapshots",
+  component: ServerSnapshotsPage,
+})
+
 const routeTree = rootRoute.addChildren([
   publicLayoutRoute.addChildren([
     homeRoute,
@@ -218,6 +274,14 @@ const routeTree = rootRoute.addChildren([
     serverIndexRoute,
     serverConsoleRoute,
     serverFilesRoute,
+    serverMetricsRoute,
+    serverBackupsRoute,
+    serverActivityRoute,
+    serverSettingsRoute,
+    serverSubusersRoute,
+    serverStartupRoute,
+    serverNetworkRoute,
+    serverSnapshotsRoute,
   ]),
 ])
 

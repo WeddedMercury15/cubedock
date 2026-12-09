@@ -1,8 +1,9 @@
-import { useParams } from "@tanstack/react-router"
+import { Link, useParams } from "@tanstack/react-router"
 import { ActivityIcon, CalendarIcon, CpuIcon, HardDriveIcon, MemoryStickIcon } from "lucide-react"
 
 import { ErrorState, LoadingState } from "@/components/page-state"
 import { StatusBadge } from "@/components/status-badge"
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -119,10 +120,17 @@ export function ServerOverviewPage() {
           <CardTitle>{t("server.overview.metrics")}</CardTitle>
           <CardDescription>{t("server.overview.metricsHint")}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="flex h-40 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-            {t("common.comingSoon")}
-          </div>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            {t("server.overview.metricsHint")}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            render={<Link to={`/server/${server.uuid}/metrics`} />}
+          >
+            {t("server.overview.openMetrics")}
+          </Button>
         </CardContent>
       </Card>
     </div>
