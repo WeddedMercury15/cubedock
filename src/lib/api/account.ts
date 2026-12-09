@@ -1,4 +1,4 @@
-import { api } from "./client"
+import { api, requestBlob } from "./client"
 import type { Notification, NotificationListResponse, User } from "./types"
 
 export type SocialAccount = {
@@ -7,6 +7,30 @@ export type SocialAccount = {
   nickname?: string
   avatarUrl?: string
   bound?: boolean
+  boundAt?: string
+}
+
+export type NotificationChannel = {
+  id: string
+  name?: string
+  type?: string
+  endpoint?: string
+  secret?: string
+  enabled?: boolean
+  events?: string[]
+  onebotTargetType?: string
+  onebotTargetId?: string
+  createdAt?: string
+}
+
+export type NotificationQuery = {
+  q?: string
+  unread?: boolean
+  severity?: string
+  type?: string
+  server?: string
+  limit?: number
+  offset?: number
 }
 
 export type MembershipLevel = {
@@ -92,20 +116,65 @@ export type ReferralEvent = {
 
 export const accountApi = {
   me: () => api.get<User>("/api/client/account/"),
-  update: (payload: { username?: string; language?: string }) =>
-    api.patch<User>("/api/client/account/", payload),
+  update: (payload: {
+    username?: string
+    language?: string
+    smsNotificationsEnabled?: boolean
+  }) => api.patch<User>("/api/client/account/", payload),
+  avatar: async () => {
+    const blob = await requestBlob("/api/client/account/avatar/")
+    return URL.createObjectURL(blob)
+  },
+  uploadAvatar: (file: File) => {
+    const form = new FormData()
+    form.append("avatar", file)
+    return api.upload<{ hasAvatar?: boolean }>(
+      "/api/client/account/avatar/",
+      form
+    )
+  },
+  removeAvatar: () =>
+    api.delete<{ hasAvatar?: boolean }>("/api/client/account/avatar/"),
+  sendPhoneCode: () =>
+    api.post<{ phoneMask?: string; code?: string; retryAfter?: number }>(
+      "/api/client/account/phone/sms/current/"
+    ),
+  sendNewPhoneCode: (newPhone: string) =>
+    api.post<{ phoneMask?: string; code?: string; retryAfter?: number }>(
+      "/api/client/account/phone/sms/new/",
+      { newPhone }
+    ),
+  changePhone: (payload: {
+    currentSmsCode?: string
+    newPhone: string
+    newSmsCode: string
+  }) => api.post<{ phone?: string }>("/api/client/account/phone/", payload),
+  sendPasswordSms: () =>
+    api.post<{ phoneMask?: string; code?: string; retryAfter?: number }>(
+      "/api/client/account/password/sms/"
+    ),
   changePassword: (payload: {
-    currentPassword: string
+    currentPassword?: string
+    smsCode?: string
     newPassword: string
     confirmPassword: string
   }) => api.post<unknown>("/api/client/account/password/", payload),
-  notifications: (query?: { limit?: number; offset?: number }) =>
+  notifications: (query?: NotificationQuery) =>
     api.get<NotificationListResponse>("/api/client/account/notifications/", {
-      query,
+      query: query as Record<string, string | number | boolean | undefined>,
     }),
+  notification: (id: string) =>
+    api.get<Notification>(
+      `/api/client/account/notifications/${encodeURIComponent(id)}/`
+    ),
   notificationsSummary: () =>
     api.get<{ unreadCount?: number; unread?: number }>(
       "/api/client/account/notifications/summary/"
+    ),
+  updateNotification: (id: string, payload: { isRead?: boolean }) =>
+    api.patch<Notification>(
+      `/api/client/account/notifications/${encodeURIComponent(id)}/`,
+      payload
     ),
   markNotificationRead: (id: string) =>
     api.post<unknown>(
@@ -119,7 +188,39 @@ export const accountApi = {
     api.delete<unknown>(
       `/api/client/account/notifications/${encodeURIComponent(id)}/`
     ),
-  social: () => api.get<{ accounts: SocialAccount[] }>("/api/client/account/social/"),
+  notificationChannels: () =>
+    api.get<{ results: NotificationChannel[] }>(
+      "/api/client/account/notification-channels/"
+    ),
+  createNotificationChannel: (
+    payload: Partial<NotificationChannel> & {
+      name: string
+      type: string
+      endpoint: string
+    }
+  ) =>
+    api.post<NotificationChannel>(
+      "/api/client/account/notification-channels/",
+      payload
+    ),
+  updateNotificationChannel: (
+    id: string,
+    payload: Partial<NotificationChannel>
+  ) =>
+    api.patch<NotificationChannel>(
+      `/api/client/account/notification-channels/${encodeURIComponent(id)}/`,
+      payload
+    ),
+  deleteNotificationChannel: (id: string) =>
+    api.delete<unknown>(
+      `/api/client/account/notification-channels/${encodeURIComponent(id)}/`
+    ),
+  testNotificationChannel: (id: string) =>
+    api.post<unknown>(
+      `/api/client/account/notification-channels/${encodeURIComponent(id)}/test/`
+    ),
+  social: () =>
+    api.get<{ accounts: SocialAccount[] }>("/api/client/account/social/"),
   unbindSocial: (provider: string) =>
     api.delete<unknown>(
       `/api/client/account/social/${encodeURIComponent(provider)}/`
@@ -130,15 +231,32 @@ export const accountApi = {
       "/api/client/membership/redeem/",
       { points }
     ),
-  referralSummary: () => api.get<ReferralSummary>("/api/client/referrals/summary/"),
+  referralSummary: () =>
+    api.get<ReferralSummary>("/api/client/referrals/summary/"),
   referralInvitees: () =>
-    api.get<{ results?: ReferralInvitee[] }>("/api/client/referrals/invitees/", {
-      query: { limit: 20 },
-    }),
+    api.get<{ results?: ReferralInvitee[] }>(
+      "/api/client/referrals/invitees/",
+      {
+        query: { limit: 20 },
+      }
+    ),
   referralEvents: () =>
     api.get<{ results?: ReferralEvent[] }>("/api/client/referrals/events/", {
       query: { limit: 20 },
     }),
+  referralWithdrawals: () =>
+    api.get<{ results?: Array<Record<string, unknown>> }>(
+      "/api/client/referrals/withdrawals/",
+      { query: { limit: 20 } }
+    ),
+  submitReferralWithdrawal: (payload: {
+    amount: string
+    channel: string
+    realName: string
+    idNumber: string
+    payeeInfo: string
+    sensitiveConsent: boolean
+  }) => api.post<unknown>("/api/client/referrals/withdrawals/", payload),
   updateReferralCode: (code: string) =>
     api.put<unknown>("/api/client/referrals/code/", { code }),
   transferReferralBalance: (amount: string | number) =>

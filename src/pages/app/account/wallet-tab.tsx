@@ -1,0 +1,999 @@
+import { useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import {
+  CreditCardIcon,
+  ExternalLinkIcon,
+  GiftIcon,
+  RefreshCwIcon,
+  TicketIcon,
+  WalletIcon,
+} from "lucide-react"
+
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
+import { useI18n } from "@/i18n"
+import type { MessageKey } from "@/i18n"
+import { billingApi } from "@/lib/api/billing"
+import {
+  couponsApi,
+  type Coupon,
+  type CouponCenterItem,
+} from "@/lib/api/coupons"
+import type {
+  RechargeOrder,
+  WalletDueInvoice,
+  WalletTransaction,
+} from "@/lib/api/types"
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format"
+
+const COUNTRIES = ["all", "in", "out"] as const
+
+function isIncoming(transaction: WalletTransaction) {
+  return !String(transaction.amount ?? "")
+    .trim()
+    .startsWith("-")
+}
+
+function transactionLabel(t: (key: MessageKey) => string, type?: string) {
+  const map: Record<string, MessageKey> = {
+    recharge: "account.transactionTypes.recharge",
+    cdk_redeem: "account.transactionTypes.cdkRedeem",
+    refund: "account.transactionTypes.refund",
+    credit: "account.transactionTypes.credit",
+    debit: "account.transactionTypes.debit",
+    adjustment: "account.transactionTypes.adjustment",
+    commission: "account.transactionTypes.commission",
+    promo_transfer: "account.transactionTypes.promoTransfer",
+    withdrawal: "account.transactionTypes.withdrawal",
+    points_redeem: "account.transactionTypes.pointsRedeem",
+  }
+  return type && map[type] ? t(map[type]) : t("account.transactionTypes.other")
+}
+
+function paymentMethodLabel(t: (key: MessageKey) => string, id: string) {
+  const map: Record<string, MessageKey> = {
+    wechat_native: "account.paymentWechatNative",
+    wechat_h5: "account.paymentWechatH5",
+    alipay_page: "account.paymentAlipayPage",
+    alipay_wap: "account.paymentAlipayWap",
+    demo: "account.paymentDemo",
+    manual: "account.paymentManual",
+  }
+  return map[id] ? t(map[id]) : id
+}
+
+export function AccountWalletTab({ currency }: { currency: string }) {
+  const { t } = useI18n()
+  const queryClient = useQueryClient()
+
+  const wallet = useQuery({
+    queryKey: ["account", "wallet"],
+    queryFn: billingApi.wallet,
+  })
+  const orders = useQuery({
+    queryKey: ["account", "recharge-orders"],
+    queryFn: () => billingApi.rechargeOrders({ limit: 20 }),
+  })
+
+  const [error, setError] = useState("")
+  const pendingOrders = (orders.data?.results ?? []).filter(
+    (order) => order.status === "pending"
+  )
+
+  const [rechargeOpen, setRechargeOpen] = useState(false)
+  const [amount, setAmount] = useState("50")
+  const [activeOrder, setActiveOrder] = useState<RechargeOrder | null>(null)
+  const [attemptId, setAttemptId] = useState("")
+  const [attemptStatus, setAttemptStatus] = useState("")
+  const [presentation, setPresentation] = useState<{
+    type?: string
+    payload?: string
+  } | null>(null)
+
+  const methods = useQuery({
+    queryKey: ["payment-methods", "recharge", amount],
+    queryFn: () =>
+      billingApi.paymentMethods({
+        context: "recharge",
+        platform: /android|iphone|ipad|ipod|mobile|micromessenger/i.test(
+          navigator.userAgent
+        )
+          ? "mobile"
+          : "desktop",
+        amount,
+      }),
+    enabled: rechargeOpen && Boolean(activeOrder),
+    retry: false,
+  })
+
+  const attempt = useQuery({
+    queryKey: ["payment-attempt", attemptId],
+    queryFn: () => billingApi.paymentAttempt(attemptId),
+    enabled: Boolean(attemptId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return status === "paid" ||
+        status === "expired" ||
+        status === "closed" ||
+        status === "failed"
+        ? false
+        : 2500
+    },
+  })
+
+  if (attempt.data?.status && attempt.data.status !== attemptStatus) {
+    setAttemptStatus(attempt.data.status)
+    if (attempt.data.status === "paid") {
+      setRechargeOpen(false)
+      setActiveOrder(null)
+      setAttemptId("")
+      setPresentation(null)
+      void queryClient.invalidateQueries({ queryKey: ["account", "wallet"] })
+      void queryClient.invalidateQueries({
+        queryKey: ["account", "recharge-orders"],
+      })
+    }
+  }
+
+  const createOrder = useMutation({
+    mutationFn: () =>
+      billingApi.createRechargeOrder({
+        amount: Number(amount).toFixed(2),
+        paymentMethod: "gateway",
+      }),
+    onSuccess: (order) => {
+      setError("")
+      setActiveOrder(order)
+      void queryClient.invalidateQueries({
+        queryKey: ["account", "recharge-orders"],
+      })
+    },
+    onError: (cause) =>
+      setError(
+        cause instanceof Error ? cause.message : t("account.rechargeFailed")
+      ),
+  })
+
+  const cancelOrder = useMutation({
+    mutationFn: (id: string) => billingApi.cancelRechargeOrder(id),
+    onSuccess: () => {
+      setError("")
+      void queryClient.invalidateQueries({
+        queryKey: ["account", "recharge-orders"],
+      })
+    },
+    onError: (cause) =>
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t("account.rechargeCancelFailed")
+      ),
+  })
+
+  const cancelAll = useMutation({
+    mutationFn: async () => {
+      let count = 0
+      for (const order of pendingOrders) {
+        await billingApi.cancelRechargeOrder(order.id)
+        count += 1
+      }
+      return count
+    },
+    onSuccess: () => {
+      setError("")
+      void queryClient.invalidateQueries({
+        queryKey: ["account", "recharge-orders"],
+      })
+    },
+    onError: (cause) =>
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t("account.rechargeCancelFailed")
+      ),
+  })
+
+  const checkout = useMutation({
+    mutationFn: (method: string) =>
+      billingApi.checkoutRechargeOrder(activeOrder?.id ?? "", {
+        method,
+        returnUrl: `${window.location.origin}/payments/return`,
+      }),
+    onSuccess: (data) => {
+      setError("")
+      if (data.presentation?.type === "redirect" && data.presentation.payload) {
+        const url = data.presentation.payload
+        if (/^https?:\/\//i.test(url)) {
+          window.location.href = url
+          return
+        }
+      }
+      setPresentation(data.presentation ?? null)
+      setAttemptId(data.id)
+      setAttemptStatus(data.status ?? "")
+    },
+    onError: (cause) =>
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t("account.paymentCheckoutFailed")
+      ),
+  })
+
+  const [cdkOpen, setCdkOpen] = useState(false)
+  const [cdkCode, setCdkCode] = useState("")
+  const redeemCdk = useMutation({
+    mutationFn: () => billingApi.redeemCode(cdkCode.trim()),
+    onSuccess: () => {
+      setCdkCode("")
+      setCdkOpen(false)
+      setError("")
+      void queryClient.invalidateQueries({ queryKey: ["account", "wallet"] })
+      void queryClient.invalidateQueries({
+        queryKey: ["account", "recharge-orders"],
+      })
+    },
+    onError: (cause) =>
+      setError(cause instanceof Error ? cause.message : t("account.cdkFailed")),
+  })
+
+  const [couponOpen, setCouponOpen] = useState(false)
+  const [couponCode, setCouponCode] = useState("")
+  const coupons = useQuery({
+    queryKey: ["account", "coupons"],
+    queryFn: couponsApi.list,
+    enabled: couponOpen,
+    retry: false,
+  })
+  const couponCenter = useQuery({
+    queryKey: ["account", "coupon-center"],
+    queryFn: couponsApi.center,
+    enabled: couponOpen,
+    retry: false,
+  })
+  const redeemCoupon = useMutation({
+    mutationFn: () => couponsApi.redeem(couponCode.trim()),
+    onSuccess: () => {
+      setCouponCode("")
+      setError("")
+      void coupons.refetch()
+      void couponCenter.refetch()
+    },
+    onError: (cause) =>
+      setError(
+        cause instanceof Error ? cause.message : t("promotions.redeemFailed")
+      ),
+  })
+  const claimCoupon = useMutation({
+    mutationFn: (id: string) => couponsApi.claim(id),
+    onSuccess: () => {
+      setError("")
+      void coupons.refetch()
+      void couponCenter.refetch()
+    },
+    onError: (cause) =>
+      setError(
+        cause instanceof Error ? cause.message : t("promotions.claimFailed")
+      ),
+  })
+
+  const [type, setType] = useState("all")
+  const [direction, setDirection] = useState<(typeof COUNTRIES)[number]>("all")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+
+  const rows = wallet.data?.transactions ?? []
+  const filtered = rows.filter((row) => {
+    if (type !== "all" && row.type !== type) {
+      return false
+    }
+    const incoming = isIncoming(row)
+    if (direction === "in" && !incoming) {
+      return false
+    }
+    if (direction === "out" && incoming) {
+      return false
+    }
+    if (dateFrom && row.createdAt && row.createdAt.slice(0, 10) < dateFrom) {
+      return false
+    }
+    if (dateTo && row.createdAt && row.createdAt.slice(0, 10) > dateTo) {
+      return false
+    }
+    return true
+  })
+
+  const dueItems: WalletDueInvoice[] = wallet.data?.dueInvoices?.items ?? []
+  const dueCount = wallet.data?.dueInvoices?.count ?? 0
+  const dueTotal = wallet.data?.dueInvoices?.totalAmount ?? 0
+  const availableCoupons = (coupons.data?.results ?? []).filter(
+    (coupon) => (coupon.status ?? "available") === "available"
+  ).length
+
+  const transactionTypes = [
+    "all",
+    "recharge",
+    "debit",
+    "credit",
+    "refund",
+    "cdk_redeem",
+    "commission",
+    "promo_transfer",
+    "withdrawal",
+    "points_redeem",
+    "adjustment",
+  ]
+
+  return (
+    <div className="flex flex-col gap-4">
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription className="flex items-center gap-1.5">
+              <WalletIcon className="size-3.5" />
+              {t("account.mainBalance")}
+            </CardDescription>
+            <CardTitle className="font-heading text-2xl">
+              {formatMoney(
+                wallet.data?.balance ?? 0,
+                wallet.data?.currency ?? currency
+              )}
+            </CardTitle>
+            <CardDescription className="text-xs">
+              {t("account.mainBalanceHint")}
+            </CardDescription>
+          </CardHeader>
+        </Card>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>{t("account.promoBalance")}</CardDescription>
+            <CardTitle className="font-heading text-2xl">
+              {formatMoney(
+                wallet.data?.promoBalance ?? 0,
+                wallet.data?.currency ?? currency
+              )}
+            </CardTitle>
+            <CardDescription className="text-xs">
+              {t("account.promoBalanceHint")}
+            </CardDescription>
+          </CardHeader>
+        </Card>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>{t("account.rechargedTotal")}</CardDescription>
+            <CardTitle className="font-heading text-2xl">
+              {formatMoney(
+                wallet.data?.rechargedTotal ?? 0,
+                wallet.data?.currency ?? currency
+              )}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+
+      {pendingOrders.length > 0 && (
+        <Alert>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {t("account.pendingRechargeHint", {
+                count: pendingOrders.length,
+              })}
+            </span>
+            <span className="flex gap-2">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setAmount(String(pendingOrders[0]?.amount ?? "50"))
+                  setActiveOrder(pendingOrders[0] ?? null)
+                  setRechargeOpen(true)
+                }}
+              >
+                {t("account.pendingRechargeContinue")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={cancelAll.isPending}
+                onClick={() => cancelAll.mutate()}
+              >
+                {t("account.rechargeCancelAll")}
+              </Button>
+            </span>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {dueCount > 0 && (
+        <Alert>
+          <AlertDescription className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {t("account.dueInvoicesHint", {
+                  count: dueCount,
+                  amount: formatMoney(
+                    dueTotal,
+                    wallet.data?.currency ?? currency
+                  ),
+                })}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                render={<Link to="/account/billing" />}
+              >
+                {t("account.btnOpenBilling")}
+              </Button>
+            </div>
+            <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {dueItems.slice(0, 3).map((item, index) => (
+                <li key={`${item.id ?? index}`}>
+                  {t("account.dueInvoicesLine", {
+                    server: item.serverName ?? "-",
+                    start: item.periodStart
+                      ? formatDate(item.periodStart)
+                      : "-",
+                    end: item.periodEnd ? formatDate(item.periodEnd) : "-",
+                    amount: formatMoney(
+                      item.amount ?? 0,
+                      wallet.data?.currency ?? currency
+                    ),
+                  })}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          onClick={() => {
+            setError("")
+            setActiveOrder(null)
+            setAttemptId("")
+            setPresentation(null)
+            setRechargeOpen(true)
+          }}
+        >
+          <CreditCardIcon />
+          {t("account.rechargeNow")}
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => setCdkOpen(true)}>
+          <GiftIcon />
+          {t("account.cdkHaveCode")}
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => setCouponOpen(true)}>
+          <TicketIcon />
+          {t("account.couponsEntryTitle")}
+          {availableCoupons > 0 && (
+            <Badge variant="secondary" className="ml-1">
+              {availableCoupons}
+            </Badge>
+          )}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto"
+          disabled={wallet.isFetching || orders.isFetching}
+          onClick={() => {
+            void wallet.refetch()
+            void orders.refetch()
+          }}
+        >
+          {wallet.isFetching || orders.isFetching ? (
+            <Spinner />
+          ) : (
+            <RefreshCwIcon />
+          )}
+          {t("common.refresh")}
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("account.rechargeOrders")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {(orders.data?.results ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("account.emptyRechargeOrders")}
+            </p>
+          ) : (
+            <div className="divide-y">
+              {(orders.data?.results ?? []).map((order) => (
+                <div
+                  key={order.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                >
+                  <div className="flex min-w-0 flex-col">
+                    <span className="font-medium">
+                      {formatMoney(
+                        order.amount ?? 0,
+                        order.currency ?? wallet.data?.currency ?? currency
+                      )}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {order.createdAt ? formatDateTime(order.createdAt) : ""}
+                      {order.number ? ` · ${order.number}` : ""}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant={
+                        order.status === "paid" ? "secondary" : "outline"
+                      }
+                    >
+                      {t(
+                        order.status === "paid"
+                          ? "account.rechargeStatus.paid"
+                          : order.status === "cancelled"
+                            ? "account.rechargeStatus.cancelled"
+                            : "account.rechargeStatus.pending"
+                      )}
+                    </Badge>
+                    {order.status === "pending" && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setAmount(String(order.amount ?? "50"))
+                            setActiveOrder(order)
+                            setRechargeOpen(true)
+                          }}
+                        >
+                          {t("account.payRecharge")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={cancelOrder.isPending}
+                          onClick={() => cancelOrder.mutate(order.id)}
+                        >
+                          {t("common.cancel")}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("account.walletTransactions")}</CardTitle>
+          <CardDescription>
+            {t("account.txFilterResultCount", {
+              shown: filtered.length,
+              total: rows.length,
+            })}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("account.txFilterType")}
+              <select
+                className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none dark:bg-input/30"
+                value={type}
+                onChange={(event) => setType(event.target.value)}
+              >
+                {transactionTypes.map((value) => (
+                  <option key={value} value={value}>
+                    {value === "all"
+                      ? t("account.txFilterAllTypes")
+                      : transactionLabel(t, value)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("account.txFilterAllDirections")}
+              <select
+                className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none dark:bg-input/30"
+                value={direction}
+                onChange={(event) =>
+                  setDirection(event.target.value as (typeof COUNTRIES)[number])
+                }
+              >
+                <option value="all">
+                  {t("account.txFilterAllDirections")}
+                </option>
+                <option value="in">{t("account.txFilterIn")}</option>
+                <option value="out">{t("account.txFilterOut")}</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("account.txFilterDateFrom")}
+              <Input
+                type="date"
+                className="h-8 w-36"
+                value={dateFrom}
+                onChange={(event) => setDateFrom(event.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("account.txFilterDateTo")}
+              <Input
+                type="date"
+                className="h-8 w-36"
+                value={dateTo}
+                onChange={(event) => setDateTo(event.target.value)}
+              />
+            </label>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setType("all")
+                setDirection("all")
+                setDateFrom("")
+                setDateTo("")
+              }}
+            >
+              {t("account.resetFilters")}
+            </Button>
+          </div>
+
+          {filtered.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {rows.length === 0
+                ? t("account.emptyTransactions")
+                : t("account.emptyTransactionsFiltered")}
+            </p>
+          ) : (
+            <div className="divide-y">
+              {filtered.map((row) => {
+                const incoming = isIncoming(row)
+                return (
+                  <div
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                  >
+                    <div className="flex min-w-0 flex-col">
+                      <span className="font-medium">
+                        {typeof row.description === "string"
+                          ? row.description
+                          : transactionLabel(t, row.type)}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span>
+                          {row.createdAt ? formatDateTime(row.createdAt) : ""}
+                        </span>
+                        {row.balancePool === "promo" && (
+                          <span>{t("account.promoBalance")}</span>
+                        )}
+                        {row.relatedServer?.id && row.relatedServer.exists && (
+                          <Link
+                            to="/server/$uuid"
+                            params={{ uuid: row.relatedServer.id }}
+                            className="inline-flex items-center gap-0.5 text-primary hover:underline"
+                          >
+                            {row.relatedServer.name || row.relatedServer.id}
+                            <ExternalLinkIcon className="size-3" />
+                          </Link>
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex flex-col items-end">
+                      <span
+                        className={
+                          incoming
+                            ? "font-medium text-emerald-600 dark:text-emerald-400"
+                            : "font-medium text-destructive"
+                        }
+                      >
+                        {incoming ? "+" : ""}
+                        {row.amount ?? 0}
+                      </span>
+                      {row.balanceAfter !== undefined && (
+                        <span className="text-xs text-muted-foreground">
+                          {t("account.balanceAfter")} {row.balanceAfter}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={rechargeOpen} onOpenChange={setRechargeOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("account.rechargeTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("account.paymentChannelsHint")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5 text-sm">
+              {t("account.rechargeAmount")}
+              <Input
+                type="number"
+                min={1}
+                step="0.01"
+                value={amount}
+                disabled={Boolean(activeOrder)}
+                onChange={(event) => setAmount(event.target.value)}
+              />
+            </div>
+
+            {!activeOrder ? (
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => setRechargeOpen(false)}>
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  disabled={
+                    createOrder.isPending ||
+                    !Number(amount) ||
+                    Number(amount) <= 0
+                  }
+                  onClick={() => createOrder.mutate()}
+                >
+                  {createOrder.isPending && <Spinner />}
+                  {t("account.createRechargeOrder")}
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-col gap-2 border-t pt-3">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t("account.paymentMethod")}
+                  </span>
+                  {methods.isLoading ? (
+                    <Spinner />
+                  ) : (methods.data?.methods ?? []).length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("account.paymentGatewaysUnavailable")}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {(methods.data?.methods ?? []).map((method) => (
+                        <Button
+                          key={method.id}
+                          size="sm"
+                          variant="outline"
+                          disabled={checkout.isPending}
+                          onClick={() => checkout.mutate(method.id)}
+                        >
+                          {method.label ||
+                            (method.labelKey
+                              ? t(method.labelKey as MessageKey)
+                              : paymentMethodLabel(t, method.id))}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {presentation && (
+                  <div className="flex flex-col gap-1 rounded-lg border p-3 text-xs">
+                    <span className="font-medium">
+                      {attemptStatus === "paid"
+                        ? t("account.rechargePaid")
+                        : t("account.paymentWaiting")}
+                    </span>
+                    {presentation.payload && (
+                      <span className="break-all text-muted-foreground">
+                        {presentation.payload}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <div className="flex justify-between gap-2">
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setActiveOrder(null)
+                      setAttemptId("")
+                      setPresentation(null)
+                      createOrder.reset()
+                    }}
+                  >
+                    {t("account.paymentSwitchChannel")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={!activeOrder || cancelOrder.isPending}
+                    onClick={() => {
+                      if (activeOrder) {
+                        cancelOrder.mutate(activeOrder.id)
+                      }
+                      setRechargeOpen(false)
+                    }}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cdkOpen} onOpenChange={setCdkOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("account.cdkTitle")}</DialogTitle>
+            <DialogDescription>{t("account.cdkHaveCode")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5 text-sm">
+              {t("account.cdkCode")}
+              <Input
+                value={cdkCode}
+                placeholder={t("account.cdkPlaceholder")}
+                onChange={(event) => setCdkCode(event.target.value)}
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setCdkOpen(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                disabled={redeemCdk.isPending || !cdkCode.trim()}
+                onClick={() => redeemCdk.mutate()}
+              >
+                {redeemCdk.isPending && <Spinner />}
+                {t("account.redeemCdk")}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={couponOpen} onOpenChange={setCouponOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("account.couponsModalTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("account.couponsEntryHint")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                className="min-w-40 flex-1"
+                value={couponCode}
+                placeholder={t("promotions.redeemPlaceholder")}
+                onChange={(event) => setCouponCode(event.target.value)}
+              />
+              <Button
+                size="sm"
+                disabled={redeemCoupon.isPending || !couponCode.trim()}
+                onClick={() => redeemCoupon.mutate()}
+              >
+                {redeemCoupon.isPending && <Spinner />}
+                {t("promotions.redeemAction")}
+              </Button>
+            </div>
+
+            {(["available", "used", "expired"] as const).map((status) => {
+              const list = (coupons.data?.results ?? []).filter(
+                (coupon) => (coupon.status ?? "available") === status
+              )
+              if (list.length === 0) {
+                return null
+              }
+              return (
+                <div key={status} className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    {t(
+                      status === "available"
+                        ? "promotions.groupAvailable"
+                        : status === "used"
+                          ? "promotions.groupUsed"
+                          : "promotions.groupExpired"
+                    )}
+                  </span>
+                  {list.map((coupon) => (
+                    <CouponRow key={coupon.id} coupon={coupon} />
+                  ))}
+                </div>
+              )
+            })}
+
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                {t("promotions.couponCenterTitle")}
+              </span>
+              {(couponCenter.data?.results ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t("promotions.emptyCenter")}
+                </p>
+              ) : (
+                (couponCenter.data?.results ?? []).map((coupon) => (
+                  <CouponRow
+                    key={coupon.id}
+                    coupon={coupon}
+                    action={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={claimCoupon.isPending || !coupon.claimable}
+                        onClick={() => claimCoupon.mutate(coupon.id)}
+                      >
+                        {coupon.claimable
+                          ? t("promotions.claim")
+                          : t("promotions.claimed")}
+                      </Button>
+                    }
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function CouponRow({
+  coupon,
+  action,
+}: {
+  coupon: Coupon | CouponCenterItem
+  action?: React.ReactNode
+}) {
+  const { t } = useI18n()
+  const percent = Number(coupon.discountValue ?? 0)
+  const value =
+    coupon.discountType === "percent"
+      ? t("promotions.percentOff", {
+          percent,
+          zhe: String(Number(((100 - percent) / 10).toFixed(2))),
+        })
+      : t("promotions.fixedOff", { amount: Number(coupon.discountValue ?? 0) })
+
+  return (
+    <div className="flex items-center gap-3 rounded-lg border p-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-heading text-base font-semibold text-primary">
+          {value}
+        </span>
+        <span className="truncate text-sm font-medium">
+          {coupon.name || coupon.code || coupon.id}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {coupon.expiresAt
+            ? t("promotions.expiresAt", { date: formatDate(coupon.expiresAt) })
+            : t("promotions.noExpiry")}
+        </span>
+      </div>
+      {action}
+    </div>
+  )
+}

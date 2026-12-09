@@ -118,12 +118,12 @@ export function AccountBillingPage() {
 
   const subscriptions = useQuery({
     queryKey: ["account", "subscriptions"],
-    queryFn: billingApi.subscriptions,
+    queryFn: () => billingApi.subscriptions(),
   })
 
   const invoices = useQuery({
     queryKey: ["account", "invoices"],
-    queryFn: billingApi.invoices,
+    queryFn: () => billingApi.invoices(),
   })
 
   const coupons = useQuery({
@@ -147,7 +147,9 @@ export function AccountBillingPage() {
       void couponCenter.refetch()
     },
     onError: (cause) =>
-      setError(cause instanceof Error ? cause.message : t("promotions.redeemFailed")),
+      setError(
+        cause instanceof Error ? cause.message : t("promotions.redeemFailed")
+      ),
   })
 
   const claim = useMutation({
@@ -157,7 +159,9 @@ export function AccountBillingPage() {
       void couponCenter.refetch()
     },
     onError: (cause) =>
-      setError(cause instanceof Error ? cause.message : t("promotions.claimFailed")),
+      setError(
+        cause instanceof Error ? cause.message : t("promotions.claimFailed")
+      ),
   })
 
   const refreshAll = () => {
@@ -340,7 +344,7 @@ export function AccountBillingPage() {
                           coupon.soldOut ||
                           Boolean(
                             coupon.perUserLimit &&
-                              (coupon.claimedCount ?? 0) >= coupon.perUserLimit
+                            (coupon.claimedCount ?? 0) >= coupon.perUserLimit
                           )
                         }
                         onClick={() => claim.mutate(coupon.id)}
@@ -394,9 +398,7 @@ export function AccountBillingPage() {
                 {subscriptionRows.map((subscription) => (
                   <TableRow key={subscription.id}>
                     <TableCell className="font-medium">
-                      {subscription.planName ??
-                        subscription.plan?.name ??
-                        "—"}
+                      {subscription.planName ?? subscription.plan?.name ?? "—"}
                     </TableCell>
                     <TableCell>{subscription.serverName ?? "—"}</TableCell>
                     <TableCell>
@@ -421,9 +423,7 @@ export function AccountBillingPage() {
             <CreditCardIcon className="size-4" />
             {t("account.billing.invoices")}
           </CardTitle>
-          <CardDescription>
-            {t("account.billing.invoicesHint")}
-          </CardDescription>
+          <CardDescription>{t("account.billing.invoicesHint")}</CardDescription>
         </CardHeader>
         <CardContent>
           {invoices.isLoading ? (

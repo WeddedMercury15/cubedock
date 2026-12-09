@@ -53,7 +53,9 @@ export function readLanguage() {
 }
 
 function buildUrl(path: string, query?: Record<string, QueryValue>) {
-  const url = path.startsWith("http") ? new URL(path) : new URL(BASE_URL + path, window.location.origin)
+  const url = path.startsWith("http")
+    ? new URL(path)
+    : new URL(BASE_URL + path, window.location.origin)
 
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -91,7 +93,9 @@ async function toApiError(response: Response) {
     body = null
   }
 
-  const error = (body as { error?: { code?: string; message?: string; detail?: unknown } })?.error
+  const error = (
+    body as { error?: { code?: string; message?: string; detail?: unknown } }
+  )?.error
   const message =
     error?.message ??
     firstFieldError(body) ??
@@ -151,27 +155,29 @@ async function refreshSession(): Promise<Session | null> {
   return refreshPromise
 }
 
-async function execute(path: string, options: RequestOptions, token: string | null) {
-  const {
-    method = "GET",
-    body,
-    query,
-    auth = true,
-    headers,
-    signal,
-  } = options
+async function execute(
+  path: string,
+  options: RequestOptions,
+  token: string | null
+) {
+  const { method = "GET", body, query, auth = true, headers, signal } = options
+
+  const isFormData = body instanceof FormData
 
   return fetch(buildUrl(path, query), {
     method: method === "PATCH" ? "POST" : method,
     headers: {
       Accept: "application/json",
       "Accept-Language": readLanguage(),
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(body !== undefined && !isFormData
+        ? { "Content-Type": "application/json" }
+        : {}),
       ...(method === "PATCH" ? { "X-HTTP-Method-Override": "PATCH" } : {}),
       ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body:
+      body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
     signal: signal ?? AbortSignal.timeout(30_000),
   })
 }
@@ -236,11 +242,22 @@ export async function requestBlob(path: string): Promise<Blob> {
 
 export const api = {
   get: <T>(path: string, options?: Omit<RequestOptions, "method" | "body">) =>
-    request<T>(path, { ...options, method: "GET" }),  post: <T>(
+    request<T>(path, { ...options, method: "GET" }),
+  post: <T>(
     path: string,
     body?: unknown,
     options?: Omit<RequestOptions, "method" | "body">
   ) => request<T>(path, { ...options, method: "POST", body }),
+  postForm: <T>(
+    path: string,
+    form: FormData,
+    options?: Omit<RequestOptions, "method" | "body">
+  ) => request<T>(path, { ...options, method: "POST", body: form }),
+  upload: <T>(
+    path: string,
+    form: FormData,
+    options?: Omit<RequestOptions, "method" | "body">
+  ) => request<T>(path, { ...options, method: "PUT", body: form }),
   patch: <T>(
     path: string,
     body?: unknown,

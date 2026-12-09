@@ -1,0 +1,289 @@
+import { useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { GiftIcon, SparklesIcon, TrophyIcon } from "lucide-react"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
+import { useI18n } from "@/i18n"
+import type { MessageKey } from "@/i18n"
+import { accountApi } from "@/lib/api/account"
+import type { User } from "@/lib/api/types"
+import { formatMoney } from "@/lib/format"
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 rounded-lg border p-3">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="font-heading text-lg font-semibold">{value}</span>
+    </div>
+  )
+}
+
+export function AccountMembershipTab({ user }: { user: User }) {
+  const { t } = useI18n()
+  const queryClient = useQueryClient()
+  const membership = useQuery({
+    queryKey: ["account", "membership"],
+    queryFn: accountApi.membership,
+    retry: false,
+  })
+  const [redeemOpen, setRedeemOpen] = useState(false)
+  const [redeemPoints, setRedeemPoints] = useState("")
+  const [notice, setNotice] = useState("")
+
+  const redeemRatio = membership.data?.redeemPointsPerYuan || 100
+  const pointsBalance = membership.data?.profile?.pointsBalance ?? 0
+  const redeemAmount = Math.floor((Number(redeemPoints) || 0) / redeemRatio)
+
+  const redeem = useMutation({
+    mutationFn: (points: number) => accountApi.redeemPoints(points),
+    onSuccess: (result) => {
+      setRedeemOpen(false)
+      setRedeemPoints("")
+      setNotice(
+        t("membership.redeemSuccess", {
+          amount: result?.creditedAmount ?? redeemAmount,
+        })
+      )
+      void queryClient.invalidateQueries({
+        queryKey: ["account", "membership"],
+      })
+      void queryClient.invalidateQueries({ queryKey: ["account", "wallet"] })
+    },
+    onError: (cause) =>
+      setNotice(
+        cause instanceof Error ? cause.message : t("membership.redeemFailed")
+      ),
+  })
+
+  const currency = user.currency ?? "CNY"
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <GiftIcon className="size-4" />
+          {t("account.membershipTab")}
+        </CardTitle>
+        {notice && <CardDescription>{notice}</CardDescription>}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {membership.isLoading ? (
+          <Spinner />
+        ) : membership.isError ? (
+          <p className="text-sm text-muted-foreground">
+            {t("membership.loadFailed")}
+          </p>
+        ) : membership.data && !membership.data.enabled ? (
+          <p className="text-sm text-muted-foreground">
+            {t("membership.disabled")}
+          </p>
+        ) : membership.data?.profile ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="font-heading text-lg font-semibold">
+                  {membership.data.profile.levelName ||
+                    t("membership.currentLevel")}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {Number(membership.data.profile.renewalDiscountPercent ?? 0) >
+                  0
+                    ? t("membership.discountBenefit", {
+                        percent: membership.data.profile.renewalDiscountPercent,
+                      })
+                    : t("membership.entryBenefit")}
+                </span>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pointsBalance < redeemRatio}
+                onClick={() => {
+                  setRedeemPoints(
+                    String(
+                      Math.floor(pointsBalance / redeemRatio) * redeemRatio
+                    )
+                  )
+                  setRedeemOpen(true)
+                }}
+              >
+                <SparklesIcon />
+                {t("membership.redeemButton")}
+              </Button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat
+                label={t("membership.totalSpend")}
+                value={formatMoney(
+                  membership.data.profile.totalSpend ?? 0,
+                  currency
+                )}
+              />
+              <Stat
+                label={t("membership.pointsBalance")}
+                value={String(pointsBalance)}
+              />
+              <Stat
+                label={t("membership.pointsRate")}
+                value={`×${membership.data.profile.pointsRate ?? 1}`}
+              />
+            </div>
+            {membership.data.profile.nextLevel ? (
+              <p className="text-xs text-muted-foreground">
+                {t("membership.nextLevel", {
+                  name: membership.data.profile.nextLevel.name ?? "",
+                })}
+                {" · "}
+                {t("membership.remainingSpend", {
+                  amount: formatMoney(
+                    membership.data.profile.nextLevel.remainingSpend ?? 0,
+                    currency
+                  ),
+                })}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t("membership.maxLevel")}
+              </p>
+            )}
+            {(membership.data.levels ?? []).length > 0 && (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {(membership.data.levels ?? []).map((level) => {
+                  const current =
+                    level.level === membership.data?.profile?.level
+                  return (
+                    <div
+                      key={level.level}
+                      className={
+                        current
+                          ? "flex flex-col gap-1 rounded-lg border border-primary/40 bg-primary/5 p-3"
+                          : "flex flex-col gap-1 rounded-lg border p-3"
+                      }
+                    >
+                      <span className="flex items-center gap-1.5 text-sm font-medium">
+                        <TrophyIcon className="size-3.5 text-muted-foreground" />
+                        {level.name}
+                        {current && (
+                          <Badge variant="secondary">
+                            {t("membership.currentLevel")}
+                          </Badge>
+                        )}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("membership.unlockAt", {
+                          amount: formatMoney(level.unlockSpend ?? 0, currency),
+                        })}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("membership.benefitDiscount", {
+                          percent:
+                            level.renewalDiscountPercent ??
+                            level.discountPercent ??
+                            0,
+                        })}
+                        {" · "}
+                        {t("membership.benefitPoints", {
+                          multiplier: level.pointsMultiplier ?? 1,
+                        })}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t("membership.ledgerTitle")}
+              </span>
+              {(membership.data.ledger ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t("membership.ledgerEmpty")}
+                </p>
+              ) : (
+                (membership.data.ledger ?? []).slice(0, 8).map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="flex items-center justify-between gap-3 text-xs"
+                  >
+                    <span className="text-muted-foreground">
+                      {entry.description ||
+                        t(
+                          `membership.ledgerType.${entry.type || "earn"}` as MessageKey
+                        )}
+                    </span>
+                    <span className="font-mono">
+                      {(entry.amount ?? entry.points ?? 0) > 0 ? "+" : ""}
+                      {entry.amount ?? entry.points ?? 0}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
+        ) : null}
+      </CardContent>
+
+      <Dialog open={redeemOpen} onOpenChange={setRedeemOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("membership.redeemTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("membership.redeemHint", {
+                balance: pointsBalance,
+                ratio: redeemRatio,
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <Input
+              type="number"
+              min={redeemRatio}
+              step={redeemRatio}
+              value={redeemPoints}
+              onChange={(event) => setRedeemPoints(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              {Number(redeemPoints) >= redeemRatio
+                ? t("membership.redeemPreview", { amount: redeemAmount })
+                : t("membership.redeemMinHint", { min: redeemRatio })}
+            </p>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setRedeemOpen(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                disabled={
+                  redeem.isPending ||
+                  Number(redeemPoints) < redeemRatio ||
+                  Number(redeemPoints) > pointsBalance
+                }
+                onClick={() => redeem.mutate(Number(redeemPoints))}
+              >
+                {redeem.isPending && <Spinner />}
+                {t("membership.redeemConfirm")}
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  )
+}

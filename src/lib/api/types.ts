@@ -14,11 +14,7 @@ export type SiteInfo = {
 }
 
 export type StatusLevel =
-  | "operational"
-  | "degraded"
-  | "outage"
-  | "maintenance"
-  | string
+  "operational" | "degraded" | "outage" | "maintenance" | string
 
 export type PublicStatus = {
   overall: StatusLevel
@@ -160,6 +156,7 @@ export type User = {
   canChangePhone?: boolean
   phoneChangeAvailableAt?: string
   language?: string
+  smsNotificationsEnabled?: boolean
   dateJoined?: string
   balance?: string | number
   currency?: string
@@ -189,11 +186,67 @@ export type NotificationListResponse = {
   offset?: number
 }
 
+export type WalletTransaction = {
+  id: string
+  type?: string
+  amount?: string | number
+  currency?: string
+  balancePool?: string
+  balanceAfter?: string | number
+  createdAt?: string
+  description?: Record<string, unknown> | string
+  relatedServer?: {
+    id?: string
+    name?: string
+    exists?: boolean
+  }
+}
+
+export type WalletDueInvoice = {
+  id?: string
+  serverName?: string
+  periodStart?: string
+  periodEnd?: string
+  amount?: string | number
+}
+
 export type Wallet = {
   balance?: string | number
   promoBalance?: string | number
   rechargedTotal?: string | number
   currency?: string
+  transactions?: WalletTransaction[]
+  dueInvoices?: {
+    items?: WalletDueInvoice[]
+    count?: number
+    totalAmount?: string | number
+  }
+}
+
+export type RechargeOrder = {
+  id: string
+  amount?: string | number
+  currency?: string
+  status?: string
+  paymentMethod?: string
+  createdAt?: string
+  paidAt?: string
+  expiresAt?: string
+  number?: string
+}
+
+export type RechargeOrderListResponse = {
+  results: RechargeOrder[]
+  count?: number
+  limit?: number
+  offset?: number
+  totals?: {
+    pending?: number
+    paid?: number
+    cancelled?: number
+    pendingAmount?: string | number
+    paidAmount?: string | number
+  }
 }
 
 export type Subscription = {
@@ -201,14 +254,22 @@ export type Subscription = {
   status: string
   planName?: string
   plan?: {
+    id?: string
     name?: string
     priceMonthly?: string | number
+    memoryMb?: number
+    diskMb?: number
+    cpuPercent?: number
   }
+  serverId?: string
   serverName?: string
   currentPeriodStart?: string
   currentPeriodEnd?: string
   autoRenew?: boolean
   cancelledAt?: string
+  amountDue?: string | number
+  aiTokens?: number
+  aiTokensUsed?: number
 }
 
 export type SubscriptionListResponse = {
@@ -218,16 +279,43 @@ export type SubscriptionListResponse = {
   offset?: number
 }
 
+export type RenewalOption = {
+  months?: number
+  cycle?: string
+  label?: string
+  price?: string | number
+  totalPrice?: string | number
+  monthlyEquivalent?: string | number
+  priceMonthly?: string | number
+  discountPercent?: number
+  listPrice?: string | number
+  planPromotion?: { label?: string }
+  membershipDiscount?: { levelName?: string; discountPercent?: number }
+}
+
 export type Invoice = {
   id: string
+  number?: string
   status: string
   planName?: string
   serverName?: string
+  subscriptionId?: string
+  serverId?: string
   amount?: string | number
   currency?: string
   dueAt?: string
   paidAt?: string
   createdAt?: string
+  periodStart?: string
+  periodEnd?: string
+  items?: Array<{
+    type?: string
+    description?: string
+    amount?: string | number
+    quantity?: string | number
+    unitPrice?: string | number
+  }>
+  notes?: string
 }
 
 export type InvoiceListResponse = {
@@ -584,6 +672,9 @@ export type Snapshot = {
   status: string
   createdAt: string
   sizeBytes?: number
+  reason?: string
+  taskId?: string
+  successful?: boolean
 }
 
 export type SnapshotListResponse = {

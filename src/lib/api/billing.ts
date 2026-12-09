@@ -1,6 +1,11 @@
 import { api, requestBlob } from "./client"
 import type {
+  Invoice,
   InvoiceListResponse,
+  RechargeOrder,
+  RechargeOrderListResponse,
+  RenewalOption,
+  Subscription,
   SubscriptionListResponse,
   Wallet,
 } from "./types"
@@ -13,26 +18,132 @@ export type PaymentAttempt = {
   currency?: string
   createdAt?: string
   paidAt?: string
+  presentation?: {
+    type?: string
+    payload?: string
+  }
+}
+
+export type PaymentMethod = {
+  id: string
+  labelKey?: string
+  label?: string
+  kind?: string
+  enabled?: boolean
 }
 
 export const billingApi = {
   wallet: () => api.get<Wallet>("/api/client/wallet/"),
+
+  rechargeOrders: (query?: { limit?: number; offset?: number }) =>
+    api.get<RechargeOrderListResponse>("/api/client/recharge-orders/", {
+      query,
+    }),
+  createRechargeOrder: (payload: { amount: string; paymentMethod?: string }) =>
+    api.post<RechargeOrder>("/api/client/recharge-orders/", payload),
+  cancelRechargeOrder: (id: string) =>
+    api.post<unknown>(
+      `/api/client/recharge-orders/${encodeURIComponent(id)}/cancel/`
+    ),
+  checkoutRechargeOrder: (
+    id: string,
+    payload: { method: string; returnUrl?: string; couponCode?: string }
+  ) =>
+    api.post<PaymentAttempt>(
+      `/api/client/recharge-orders/${encodeURIComponent(id)}/checkout/`,
+      payload
+    ),
+  redeemCode: (code: string) =>
+    api.post<{ wallet?: Wallet }>("/api/client/redeem-code/", { code }),
+
+  paymentMethods: (query: {
+    context?: string
+    platform?: string
+    amount?: string
+  }) =>
+    api.get<{ methods: PaymentMethod[] }>("/api/client/payment-methods/", {
+      query,
+    }),
   paymentAttempt: (id: string) =>
     api.get<PaymentAttempt>(
       `/api/client/payment-attempts/${encodeURIComponent(id)}/`
     ),
-  subscriptions: () =>
-    api.get<SubscriptionListResponse>("/api/client/subscriptions/", {
-      query: { limit: 50 },
+  switchPaymentAttempt: (
+    id: string,
+    payload: { method: string; returnUrl?: string }
+  ) =>
+    api.post<PaymentAttempt>(
+      `/api/client/payment-attempts/${encodeURIComponent(id)}/switch/`,
+      payload
+    ),
+
+  subscriptions: (query?: {
+    q?: string
+    status?: string
+    limit?: number
+    offset?: number
+  }) =>
+    api.get<SubscriptionListResponse>("/api/client/subscriptions/", { query }),
+  subscription: (id: string) =>
+    api.get<Subscription>(
+      `/api/client/subscriptions/${encodeURIComponent(id)}/`
+    ),
+  subscriptionUsage: (id: string) =>
+    api.get<Record<string, unknown>>(
+      `/api/client/subscriptions/${encodeURIComponent(id)}/usage/`
+    ),
+  subscriptionInvoices: (
+    id: string,
+    query?: { limit?: number; offset?: number }
+  ) =>
+    api.get<InvoiceListResponse>(
+      `/api/client/subscriptions/${encodeURIComponent(id)}/invoices/`,
+      { query }
+    ),
+  cancelSubscription: (id: string, payload?: Record<string, unknown>) =>
+    api.post<unknown>(
+      `/api/client/subscriptions/${encodeURIComponent(id)}/cancel/`,
+      payload ?? {}
+    ),
+  setAutoRenew: (id: string, enabled: boolean) =>
+    api.post<unknown>(
+      `/api/client/subscriptions/${encodeURIComponent(id)}/auto-renew/`,
+      { enabled }
+    ),
+  refundQuote: (id: string) =>
+    api.get<Record<string, unknown>>(
+      `/api/client/subscriptions/${encodeURIComponent(id)}/refund-quote/`
+    ),
+  renewalOptions: (id: string, query?: { couponCode?: string }) =>
+    api.get<{
+      options?: RenewalOption[]
+      reopen?: boolean
+      plans?: Array<{
+        id: string
+        name?: string
+        isCurrent?: boolean
+        options?: RenewalOption[]
+      }>
+    }>(`/api/client/subscriptions/${encodeURIComponent(id)}/renewal-options/`, {
+      query,
     }),
-  invoices: () =>
-    api.get<InvoiceListResponse>("/api/client/invoices/", {
-      query: { limit: 50 },
-    }),
-  payInvoice: (id: string) =>
+  renewSubscription: (id: string, payload: Record<string, unknown>) =>
+    api.post<unknown>(
+      `/api/client/subscriptions/${encodeURIComponent(id)}/renew/`,
+      payload
+    ),
+
+  invoices: (query?: { q?: string; limit?: number; offset?: number }) =>
+    api.get<InvoiceListResponse>("/api/client/invoices/", { query }),
+  invoice: (id: string) =>
+    api.get<Invoice>(`/api/client/invoices/${encodeURIComponent(id)}/`),
+  payInvoice: (
+    id: string,
+    payload?: { paymentMethod?: string; couponCode?: string }
+  ) =>
     api.post<unknown>(
       `/api/client/invoices/${encodeURIComponent(id)}/pay/`,
-      { paymentMethod: "wallet" }
+      payload ?? { paymentMethod: "wallet" }
     ),
   receipt: async (id: string) => {
     const blob = await requestBlob(

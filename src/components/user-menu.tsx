@@ -31,7 +31,9 @@ export function UserMenu() {
           <AvatarImage src={user?.avatarUrl} alt="" />
           <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
         </Avatar>
-        <span className="hidden max-w-28 truncate text-sm sm:inline">{name}</span>
+        <span className="hidden max-w-28 truncate text-sm sm:inline">
+          {name}
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">
         <DropdownMenuGroup>
