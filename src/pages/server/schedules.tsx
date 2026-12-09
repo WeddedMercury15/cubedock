@@ -2,6 +2,8 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   CalendarClockIcon,
   MoreHorizontalIcon,
   PlayIcon,
@@ -204,7 +206,8 @@ export function ServerSchedulesPage() {
   }
 
   const rows = [...(schedules.data ?? [])].sort(
-    (a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name)
+    (a, b) =>
+      Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name)
   )
   const pending = save.isPending || toggle.isPending
 
@@ -267,7 +270,9 @@ export function ServerSchedulesPage() {
                 <TableHead className="hidden w-40 lg:table-cell">
                   {t("server.schedules.nextRun")}
                 </TableHead>
-                <TableHead className="w-20">{t("server.schedules.enabled")}</TableHead>
+                <TableHead className="w-20">
+                  {t("server.schedules.enabled")}
+                </TableHead>
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -283,9 +288,13 @@ export function ServerSchedulesPage() {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{schedule.cron}</TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {schedule.cron}
+                  </TableCell>
                   <TableCell className="hidden text-muted-foreground lg:table-cell">
-                    {schedule.enabled ? formatDateTime(schedule.nextRunAt) : "—"}
+                    {schedule.enabled
+                      ? formatDateTime(schedule.nextRunAt)
+                      : "—"}
                   </TableCell>
                   <TableCell>
                     <Switch
@@ -377,7 +386,9 @@ export function ServerSchedulesPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setSteps((current) => [...current, emptyStep()])}
+                  onClick={() =>
+                    setSteps((current) => [...current, emptyStep()])
+                  }
                 >
                   <PlusIcon />
                   {t("server.schedules.addStep")}
@@ -437,6 +448,48 @@ export function ServerSchedulesPage() {
                       />
                       {t("server.schedules.stepContinue")}
                     </label>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={index === 0}
+                      aria-label={t("server.schedules.moveUp")}
+                      onClick={() =>
+                        setSteps((current) => {
+                          if (index === 0) {
+                            return current
+                          }
+                          const next = [...current]
+                          ;[next[index - 1], next[index]] = [
+                            next[index],
+                            next[index - 1],
+                          ]
+                          return next
+                        })
+                      }
+                    >
+                      <ArrowUpIcon />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={index === steps.length - 1}
+                      aria-label={t("server.schedules.moveDown")}
+                      onClick={() =>
+                        setSteps((current) => {
+                          if (index >= current.length - 1) {
+                            return current
+                          }
+                          const next = [...current]
+                          ;[next[index + 1], next[index]] = [
+                            next[index],
+                            next[index + 1],
+                          ]
+                          return next
+                        })
+                      }
+                    >
+                      <ArrowDownIcon />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon-sm"

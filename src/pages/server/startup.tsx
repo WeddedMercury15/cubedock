@@ -117,6 +117,15 @@ export function ServerStartupPage() {
     onError,
   })
 
+  const syncVariables = useMutation({
+    mutationFn: () => serversApi.syncVariables(uuid),
+    onSuccess: () => {
+      setError(null)
+      setSaved("sync")
+    },
+    onError,
+  })
+
   const editable = list.filter(
     (variable) =>
       !variable.isManaged && variable.templateVariable?.userEditable !== false
@@ -130,9 +139,7 @@ export function ServerStartupPage() {
     return (
       <ErrorState
         message={
-          variables.error instanceof Error
-            ? variables.error.message
-            : undefined
+          variables.error instanceof Error ? variables.error.message : undefined
         }
         onRetry={() => void variables.refetch()}
       />
@@ -171,7 +178,9 @@ export function ServerStartupPage() {
           <div className="flex items-center gap-2">
             <Button
               size="sm"
-              disabled={saveCommand.isPending || command === server.data?.startup}
+              disabled={
+                saveCommand.isPending || command === server.data?.startup
+              }
               onClick={() => saveCommand.mutate()}
             >
               {saveCommand.isPending ? <Spinner /> : <SaveIcon />}
@@ -251,9 +260,7 @@ export function ServerStartupPage() {
               size="sm"
               disabled={saveVariables.isPending || !newKey.trim()}
               onClick={() => {
-                saveVariables.mutate(
-                  [{ key: newKey.trim(), value: newValue }],
-                )
+                saveVariables.mutate([{ key: newKey.trim(), value: newValue }])
                 setNewKey("")
                 setNewValue("")
               }}
@@ -263,7 +270,7 @@ export function ServerStartupPage() {
             </Button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               disabled={saveVariables.isPending || editable.length === 0}
@@ -279,9 +286,23 @@ export function ServerStartupPage() {
               {saveVariables.isPending ? <Spinner /> : <SaveIcon />}
               {t("common.save")}
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={syncVariables.isPending}
+              onClick={() => syncVariables.mutate()}
+            >
+              {syncVariables.isPending && <Spinner />}
+              {t("server.startup.syncRuntime")}
+            </Button>
             {saved === "variables" && (
               <span className="text-xs text-muted-foreground">
                 {t("server.startup.saved")}
+              </span>
+            )}
+            {saved === "sync" && (
+              <span className="text-xs text-muted-foreground">
+                {t("server.startup.synced")}
               </span>
             )}
           </div>

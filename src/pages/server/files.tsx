@@ -61,12 +61,19 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useI18n } from "@/i18n"
-import { filesApi, joinPath, parentPath, type RemoteFile } from "@/lib/api/files"
+import {
+  filesApi,
+  joinPath,
+  parentPath,
+  type RemoteFile,
+} from "@/lib/api/files"
 import { formatBytes, formatDateTime } from "@/lib/format"
 
 type PromptState =
   | { kind: "mkdir" }
   | { kind: "rename"; entry: RemoteFile }
+  | { kind: "move"; entry: RemoteFile }
+  | { kind: "copy"; entry: RemoteFile }
   | { kind: "delete"; entry: RemoteFile }
   | null
 
@@ -90,7 +97,10 @@ export function ServerFilesPage() {
   const [path, setPath] = useState(() => search.path || "/")
   const [prompt, setPrompt] = useState<PromptState>(null)
   const [promptValue, setPromptValue] = useState("")
-  const [editing, setEditing] = useState<{ entry: RemoteFile; path: string } | null>(null)
+  const [editing, setEditing] = useState<{
+    entry: RemoteFile
+    path: string
+  } | null>(null)
   const [draft, setDraft] = useState("")
   const [dirty, setDirty] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -141,6 +151,7 @@ export function ServerFilesPage() {
       payload:
         | { kind: "mkdir"; path: string }
         | { kind: "rename"; from: string; to: string }
+        | { kind: "copy"; from: string; to: string }
         | { kind: "delete"; paths: string[] }
     ) => {
       if (payload.kind === "mkdir") {
@@ -148,6 +159,9 @@ export function ServerFilesPage() {
       }
       if (payload.kind === "rename") {
         return filesApi.rename(uuid, payload.from, payload.to)
+      }
+      if (payload.kind === "copy") {
+        return filesApi.copy(uuid, payload.from, payload.to)
       }
       return filesApi.trash(uuid, payload.paths)
     },
@@ -157,7 +171,9 @@ export function ServerFilesPage() {
       void invalidate()
     },
     onError: (cause) =>
-      setActionError(cause instanceof Error ? cause.message : t("error.generic")),
+      setActionError(
+        cause instanceof Error ? cause.message : t("error.generic")
+      ),
   })
 
   const save = useMutation({
@@ -173,7 +189,9 @@ export function ServerFilesPage() {
       void invalidate()
     },
     onError: (cause) =>
-      setActionError(cause instanceof Error ? cause.message : t("error.generic")),
+      setActionError(
+        cause instanceof Error ? cause.message : t("error.generic")
+      ),
   })
 
   async function uploadFiles(list: FileList | null) {
@@ -211,7 +229,11 @@ export function ServerFilesPage() {
   function openPrompt(next: PromptState) {
     setPrompt(next)
     setPromptValue(
-      next?.kind === "rename" ? next.entry.name : ""
+      next?.kind === "rename"
+        ? next.entry.name
+        : next?.kind === "move" || next?.kind === "copy"
+          ? path
+          : ""
     )
   }
 
@@ -243,6 +265,24 @@ export function ServerFilesPage() {
       return
     }
 
+    if (prompt.kind === "move" || prompt.kind === "copy") {
+      const destination = promptValue.trim() || "/"
+      const targetDir = destination.startsWith("/")
+        ? destination
+        : `/${destination}`
+      const from = fullPath(prompt.entry)
+      const to = joinPath(targetDir, prompt.entry.name)
+      if (from === to) {
+        return
+      }
+      action.mutate({
+        kind: prompt.kind === "copy" ? "copy" : "rename",
+        from,
+        to,
+      })
+      return
+    }
+
     action.mutate({ kind: "delete", paths: [fullPath(prompt.entry)] })
   }
 
@@ -258,20 +298,37 @@ export function ServerFilesPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => setPath(parentPath(path))} disabled={path === "/"}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setPath(parentPath(path))}
+          disabled={path === "/"}
+        >
           <ArrowUpIcon />
           {t("server.files.up")}
         </Button>
-        <Button variant="outline" size="sm" onClick={() => void files.refetch()}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void files.refetch()}
+        >
           <RefreshCwIcon />
           {t("server.files.refresh")}
         </Button>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => openPrompt({ kind: "mkdir" })}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => openPrompt({ kind: "mkdir" })}
+          >
             <FolderPlusIcon />
             {t("server.files.newFolder")}
           </Button>
-          <Button size="sm" disabled={uploading} onClick={() => uploadInputRef.current?.click()}>
+          <Button
+            size="sm"
+            disabled={uploading}
+            onClick={() => uploadInputRef.current?.click()}
+          >
             {uploading ? <Spinner /> : <UploadIcon />}
             {uploading ? t("server.files.uploading") : t("server.files.upload")}
           </Button>
@@ -408,7 +465,11 @@ export function ServerFilesPage() {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() =>
-                                void filesApi.download(uuid, fullPath(entry), entry.name)
+                                void filesApi.download(
+                                  uuid,
+                                  fullPath(entry),
+                                  entry.name
+                                )
                               }
                             >
                               <DownloadIcon />
@@ -416,9 +477,23 @@ export function ServerFilesPage() {
                             </DropdownMenuItem>
                           </>
                         )}
-                        <DropdownMenuItem onClick={() => openPrompt({ kind: "rename", entry })}>
+                        <DropdownMenuItem
+                          onClick={() => openPrompt({ kind: "rename", entry })}
+                        >
                           <PencilIcon />
                           {t("server.files.rename")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => openPrompt({ kind: "move", entry })}
+                        >
+                          <FolderIcon />
+                          {t("server.files.move")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => openPrompt({ kind: "copy", entry })}
+                        >
+                          <DownloadIcon />
+                          {t("server.files.copy")}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           variant="destructive"
@@ -437,7 +512,10 @@ export function ServerFilesPage() {
         </div>
       )}
 
-      <Dialog open={prompt !== null} onOpenChange={(open) => !open && setPrompt(null)}>
+      <Dialog
+        open={prompt !== null}
+        onOpenChange={(open) => !open && setPrompt(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -445,23 +523,42 @@ export function ServerFilesPage() {
                 ? t("server.files.newFolderTitle")
                 : prompt?.kind === "rename"
                   ? t("server.files.renameTitle")
-                  : t("server.files.deleteTitle")}
+                  : prompt?.kind === "move"
+                    ? t("server.files.moveTitle")
+                    : prompt?.kind === "copy"
+                      ? t("server.files.copyTitle")
+                      : t("server.files.deleteTitle")}
             </DialogTitle>
             <DialogDescription>
               {prompt?.kind === "mkdir"
                 ? t("server.files.newFolderDescription")
                 : prompt?.kind === "rename"
-                  ? t("server.files.renameDescription", { name: prompt.entry.name })
-                  : t("server.files.deleteDescription", {
-                      name: prompt?.kind === "delete" ? prompt.entry.name : "",
-                    })}
+                  ? t("server.files.renameDescription", {
+                      name: prompt.entry.name,
+                    })
+                  : prompt?.kind === "move"
+                    ? t("server.files.moveDescription", {
+                        name: prompt.entry.name,
+                      })
+                    : prompt?.kind === "copy"
+                      ? t("server.files.copyDescription", {
+                          name: prompt.entry.name,
+                        })
+                      : t("server.files.deleteDescription", {
+                          name:
+                            prompt?.kind === "delete" ? prompt.entry.name : "",
+                        })}
             </DialogDescription>
           </DialogHeader>
           {prompt?.kind !== "delete" && (
             <Input
               autoFocus
               value={promptValue}
-              placeholder={t("server.files.namePlaceholder")}
+              placeholder={
+                prompt?.kind === "move" || prompt?.kind === "copy"
+                  ? t("server.files.destinationPlaceholder")
+                  : t("server.files.namePlaceholder")
+              }
               onChange={(event) => setPromptValue(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
@@ -476,7 +573,10 @@ export function ServerFilesPage() {
             </Button>
             <Button
               variant={prompt?.kind === "delete" ? "destructive" : "default"}
-              disabled={action.isPending || (prompt?.kind !== "delete" && !promptValue.trim())}
+              disabled={
+                action.isPending ||
+                (prompt?.kind !== "delete" && !promptValue.trim())
+              }
               onClick={submitPrompt}
             >
               {action.isPending && <Spinner />}
@@ -501,7 +601,9 @@ export function ServerFilesPage() {
           <SheetHeader>
             <SheetTitle className="flex items-center gap-2 pr-8">
               <span className="truncate">{editing?.entry.name}</span>
-              {dirty && <Badge variant="secondary">{t("server.files.unsaved")}</Badge>}
+              {dirty && (
+                <Badge variant="secondary">{t("server.files.unsaved")}</Badge>
+              )}
             </SheetTitle>
             <SheetDescription className="truncate font-mono text-xs">
               {editing?.path}
@@ -514,12 +616,17 @@ export function ServerFilesPage() {
             ) : content.isError ? (
               <div className="p-4">
                 <ErrorState
-                  message={content.error instanceof Error ? content.error.message : undefined}
+                  message={
+                    content.error instanceof Error
+                      ? content.error.message
+                      : undefined
+                  }
                   onRetry={() => void content.refetch()}
                 />
               </div>
             ) : (
-              editing && content.isSuccess && (
+              editing &&
+              content.isSuccess && (
                 <CodeEditor
                   key={editing.path}
                   value={draft}

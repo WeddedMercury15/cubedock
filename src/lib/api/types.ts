@@ -648,6 +648,7 @@ export type NetworkAllocation = {
   port: number
   purpose?: string
   protocol?: string
+  notes?: string
   createdAt?: string
 }
 

@@ -6,6 +6,7 @@ import type {
   ConsoleToken,
   CreateServerPayload,
   CreateServerResult,
+  NetworkAllocation,
   NetworkListResponse,
   PowerAction,
   ReinstallPayload,
@@ -120,10 +121,9 @@ export const serversApi = {
       body
     ),
   remove: (uuid: string, body?: Record<string, unknown>) =>
-    api.delete<unknown>(
-      `/api/client/servers/${encodeURIComponent(uuid)}/`,
-      { body }
-    ),
+    api.delete<unknown>(`/api/client/servers/${encodeURIComponent(uuid)}/`, {
+      body,
+    }),
   subusers: (uuid: string) =>
     api.get<SubuserListResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/subusers/`
@@ -147,10 +147,7 @@ export const serversApi = {
       `/api/client/servers/${encodeURIComponent(uuid)}/variables/`,
       { query: { limit: 250, offset: 0 } }
     ),
-  saveVariables: (
-    uuid: string,
-    items: { key: string; value: string }[]
-  ) =>
+  saveVariables: (uuid: string, items: { key: string; value: string }[]) =>
     api.post<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/variables/`,
       { items }
@@ -158,6 +155,10 @@ export const serversApi = {
   deleteVariable: (uuid: string, id: string) =>
     api.post<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/variables/${encodeURIComponent(id)}/delete/`
+    ),
+  syncVariables: (uuid: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/variables/sync-runtime/`
     ),
   restartPolicy: (uuid: string) =>
     api.get<RestartPolicy>(
@@ -175,6 +176,15 @@ export const serversApi = {
   addAllocation: (uuid: string, body: { purpose?: string } = {}) =>
     api.post<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/network/`,
+      body
+    ),
+  updateAllocation: (
+    uuid: string,
+    id: string,
+    body: { notes?: string; purpose?: string }
+  ) =>
+    api.patch<NetworkAllocation>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/network/${encodeURIComponent(id)}/`,
       body
     ),
   releaseAllocation: (uuid: string, id: string) =>

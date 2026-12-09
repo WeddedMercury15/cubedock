@@ -1,11 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
-import { BotIcon, PlusIcon, RefreshCwIcon, SendIcon, UserIcon } from "lucide-react"
+import {
+  BotIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SendIcon,
+  Trash2Icon,
+  Undo2Icon,
+  UserIcon,
+} from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { aiApi, type AIMessage } from "@/lib/api/ai"
@@ -44,6 +60,8 @@ export function ServerAiPage() {
   const [sessionId, setSessionId] = useState("")
   const [input, setInput] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [removingSession, setRemovingSession] = useState(false)
+  const [rollbackOpen, setRollbackOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const sessions = useQuery({
@@ -99,6 +117,34 @@ export function ServerAiPage() {
       setError(cause instanceof Error ? cause.message : t("error.generic")),
   })
 
+  const removeSession = useMutation({
+    mutationFn: () => aiApi.deleteSession(uuid, sessionId),
+    onSuccess: () => {
+      setRemovingSession(false)
+      setError(null)
+      setSessionId("")
+      void queryClient.invalidateQueries({
+        queryKey: ["server", uuid, "ai", "sessions"],
+      })
+    },
+    onError: (cause) =>
+      setError(cause instanceof Error ? cause.message : t("error.generic")),
+  })
+
+  const rollbackSession = useMutation({
+    mutationFn: () =>
+      aiApi.rollbackSession(uuid, sessionId, t("server.ai.rollbackReason")),
+    onSuccess: () => {
+      setError(null)
+      void messages.refetch()
+      void queryClient.invalidateQueries({
+        queryKey: ["server", uuid, "ai", "sessions"],
+      })
+    },
+    onError: (cause) =>
+      setError(cause instanceof Error ? cause.message : t("error.generic")),
+  })
+
   useEffect(() => {
     const element = scrollRef.current
     if (element) {
@@ -148,7 +194,32 @@ export function ServerAiPage() {
             {sessions.isFetching ? <Spinner /> : <RefreshCwIcon />}
             {t("common.refresh")}
           </Button>
-          <Button size="sm" disabled={create.isPending} onClick={() => create.mutate()}>
+          {sessionId && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={rollbackSession.isPending}
+                onClick={() => setRollbackOpen(true)}
+              >
+                <Undo2Icon />
+                {t("server.ai.rollback")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("server.ai.deleteSession")}
+                onClick={() => setRemovingSession(true)}
+              >
+                <Trash2Icon />
+              </Button>
+            </>
+          )}
+          <Button
+            size="sm"
+            disabled={create.isPending}
+            onClick={() => create.mutate()}
+          >
             {create.isPending ? <Spinner /> : <PlusIcon />}
             {t("server.ai.newSession")}
           </Button>
@@ -206,9 +277,7 @@ export function ServerAiPage() {
                   <div
                     className={cn(
                       "max-w-[80%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap",
-                      isUser
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted"
+                      isUser ? "bg-primary text-primary-foreground" : "bg-muted"
                     )}
                   >
                     {text}
@@ -243,6 +312,58 @@ export function ServerAiPage() {
           {send.isPending ? <Spinner /> : <SendIcon />}
         </Button>
       </div>
+
+      <Dialog open={removingSession} onOpenChange={setRemovingSession}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("server.ai.deleteTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("server.ai.deleteDescription")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRemovingSession(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={removeSession.isPending}
+              onClick={() => removeSession.mutate()}
+            >
+              {removeSession.isPending && <Spinner />}
+              {t("server.ai.deleteSession")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={rollbackOpen} onOpenChange={setRollbackOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("server.ai.rollbackTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("server.ai.rollbackDescription")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRollbackOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={rollbackSession.isPending}
+              onClick={() => {
+                rollbackSession.mutate(undefined, {
+                  onSuccess: () => setRollbackOpen(false),
+                })
+              }}
+            >
+              {rollbackSession.isPending && <Spinner />}
+              {t("server.ai.rollback")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

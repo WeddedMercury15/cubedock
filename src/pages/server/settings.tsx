@@ -80,6 +80,14 @@ export function ServerSettingsPage() {
 
   const server = query.data
   const canDelete = confirmName.trim() === server.name
+  const busyStatuses = [
+    "running",
+    "starting",
+    "stopping",
+    "installing",
+    "transferring",
+  ]
+  const deleteBlocked = busyStatuses.includes(String(server.status))
 
   return (
     <div className="flex flex-col gap-4">
@@ -133,9 +141,7 @@ export function ServerSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>{t("server.reinstall.title")}</CardTitle>
-          <CardDescription>
-            {t("server.reinstall.description")}
-          </CardDescription>
+          <CardDescription>{t("server.reinstall.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button
@@ -159,22 +165,42 @@ export function ServerSettingsPage() {
           <CardTitle className="text-destructive">
             {t("server.settings.danger")}
           </CardTitle>
-          <CardDescription>
-            {t("server.settings.dangerHint")}
-          </CardDescription>
+          <CardDescription>{t("server.settings.dangerHint")}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              setConfirmName("")
-              setDeleteOpen(true)
-            }}
-          >
-            <Trash2Icon />
-            {t("server.settings.delete")}
-          </Button>
+        <CardContent className="flex flex-col gap-3">
+          {deleteBlocked && (
+            <Alert>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{t("server.settings.deleteBlockedRunning")}</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={
+                    <Link
+                      to="/server/$uuid/console"
+                      params={{ uuid: server.uuid }}
+                    />
+                  }
+                >
+                  {t("server.settings.deleteGoStop")}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+          <div>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={deleteBlocked}
+              onClick={() => {
+                setConfirmName("")
+                setDeleteOpen(true)
+              }}
+            >
+              <Trash2Icon />
+              {t("server.settings.delete")}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

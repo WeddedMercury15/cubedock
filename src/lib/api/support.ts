@@ -1,4 +1,4 @@
-import { api } from "./client"
+import { api, requestBlob } from "./client"
 
 export type TicketMessage = {
   id: string
@@ -59,15 +59,44 @@ export const supportApi = {
     api.get<Record<string, unknown>>("/api/client/tickets/unread_summary/"),
   get: (id: string) =>
     api.get<Ticket>(`/api/client/tickets/${encodeURIComponent(id)}/`),
-  create: (payload: TicketCreatePayload) =>
-    api.post<Ticket>("/api/client/tickets/", payload),
-  reply: (id: string, body: string) =>
-    api.post<unknown>(
+  create: (payload: TicketCreatePayload, image?: File | null) => {
+    if (!image) {
+      return api.post<Ticket>("/api/client/tickets/", payload)
+    }
+    const form = new FormData()
+    form.append("subject", payload.subject)
+    form.append("category", payload.category)
+    form.append("body", payload.body)
+    if (payload.source) {
+      form.append("source", payload.source)
+    }
+    if (payload.serverId) {
+      form.append("server_id", payload.serverId)
+    }
+    form.append("image", image)
+    return api.postForm<Ticket>("/api/client/tickets/", form)
+  },
+  reply: (id: string, body: string, image?: File | null) => {
+    if (!image) {
+      return api.post<unknown>(
+        `/api/client/tickets/${encodeURIComponent(id)}/reply/`,
+        { body }
+      )
+    }
+    const form = new FormData()
+    form.append("body", body)
+    form.append("image", image)
+    return api.postForm<unknown>(
       `/api/client/tickets/${encodeURIComponent(id)}/reply/`,
-      { body }
-    ),
+      form
+    )
+  },
+  messageImage: async (ticketId: string, messageId: string) => {
+    const blob = await requestBlob(
+      `/api/client/tickets/${encodeURIComponent(ticketId)}/messages/${encodeURIComponent(messageId)}/image/`
+    )
+    return URL.createObjectURL(blob)
+  },
   close: (id: string) =>
-    api.post<unknown>(
-      `/api/client/tickets/${encodeURIComponent(id)}/close/`
-    ),
+    api.post<unknown>(`/api/client/tickets/${encodeURIComponent(id)}/close/`),
 }

@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
 import {
   ArrowUpCircleIcon,
+  CopyIcon,
   MoreHorizontalIcon,
+  PencilIcon,
   PlusIcon,
   RefreshCwIcon,
   Trash2Icon,
@@ -28,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
+import { Input } from "@/components/ui/input"
 import {
   Table,
   TableBody,
@@ -41,7 +44,10 @@ import { serversApi } from "@/lib/api/servers"
 import type { NetworkAllocation } from "@/lib/api/types"
 import { formatDate } from "@/lib/format"
 
-type PendingAction = { kind: "release" | "promote"; allocation: NetworkAllocation } | null
+type PendingAction =
+  | { kind: "release" | "promote"; allocation: NetworkAllocation }
+  | { kind: "note"; allocation: NetworkAllocation }
+  | null
 
 function purposeKey(purpose?: string) {
   const known = ["game", "agent", "panel", "extra"]
@@ -56,6 +62,8 @@ export function ServerNetworkPage() {
   const queryClient = useQueryClient()
   const [pending, setPending] = useState<PendingAction>(null)
   const [error, setError] = useState<string | null>(null)
+  const [noteValue, setNoteValue] = useState("")
+  const [notice, setNotice] = useState("")
 
   const network = useQuery({
     queryKey: ["server", uuid, "network"],
@@ -98,6 +106,32 @@ export function ServerNetworkPage() {
     onError,
   })
 
+  const saveNote = useMutation({
+    mutationFn: () =>
+      serversApi.updateAllocation(
+        uuid,
+        pending?.kind === "note" ? pending.allocation.id : "",
+        { notes: noteValue.trim() }
+      ),
+    onSuccess: () => {
+      setPending(null)
+      setError(null)
+      setNotice(t("server.network.noteSaved"))
+      void invalidate()
+    },
+    onError,
+  })
+
+  async function copyAddress(allocation: NetworkAllocation) {
+    const address = `${allocation.displayHost || allocation.ip}:${allocation.port}`
+    try {
+      await navigator.clipboard.writeText(address)
+      setNotice(t("server.network.copied"))
+    } catch {
+      setNotice(t("server.network.copyFailed"))
+    }
+  }
+
   const rows = network.data?.results ?? []
   const primaryId = network.data?.pinned?.primary?.id
 
@@ -122,7 +156,11 @@ export function ServerNetworkPage() {
             {network.isFetching ? <Spinner /> : <RefreshCwIcon />}
             {t("common.refresh")}
           </Button>
-          <Button size="sm" disabled={add.isPending} onClick={() => add.mutate()}>
+          <Button
+            size="sm"
+            disabled={add.isPending}
+            onClick={() => add.mutate()}
+          >
             {add.isPending ? <Spinner /> : <PlusIcon />}
             {t("server.network.add")}
           </Button>
@@ -132,6 +170,12 @@ export function ServerNetworkPage() {
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {notice && (
+        <Alert>
+          <AlertDescription>{notice}</AlertDescription>
         </Alert>
       )}
 
@@ -152,7 +196,9 @@ export function ServerNetworkPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("server.network.address")}</TableHead>
-                <TableHead className="w-28">{t("server.network.purposeLabel")}</TableHead>
+                <TableHead className="w-28">
+                  {t("server.network.purposeLabel")}
+                </TableHead>
                 <TableHead className="hidden w-40 sm:table-cell">
                   {t("server.network.assigned")}
                 </TableHead>
@@ -164,8 +210,26 @@ export function ServerNetworkPage() {
                 const isPrimary = allocation.id === primaryId
                 return (
                   <TableRow key={allocation.id}>
-                    <TableCell className="font-mono">
-                      {allocation.displayHost || allocation.ip}:{allocation.port}
+                    <TableCell>
+                      <div className="flex flex-col gap-0.5">
+                        <span className="flex items-center gap-1 font-mono">
+                          {allocation.displayHost || allocation.ip}:
+                          {allocation.port}
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("server.network.copy")}
+                            onClick={() => void copyAddress(allocation)}
+                          >
+                            <CopyIcon />
+                          </Button>
+                        </span>
+                        {allocation.notes && (
+                          <span className="text-xs text-muted-foreground">
+                            {allocation.notes}
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <Badge variant={isPrimary ? "default" : "secondary"}>
@@ -183,6 +247,15 @@ export function ServerNetworkPage() {
                           <MoreHorizontalIcon />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setNoteValue(allocation.notes ?? "")
+                              setPending({ kind: "note", allocation })
+                            }}
+                          >
+                            <PencilIcon />
+                            {t("server.network.editNote")}
+                          </DropdownMenuItem>
                           <DropdownMenuItem
                             disabled={isPrimary}
                             onClick={() =>
@@ -213,13 +286,18 @@ export function ServerNetworkPage() {
         </div>
       )}
 
-      <Dialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
+      <Dialog
+        open={pending !== null}
+        onOpenChange={(open) => !open && setPending(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {pending?.kind === "release"
                 ? t("server.network.releaseTitle")
-                : t("server.network.promoteTitle")}
+                : pending?.kind === "note"
+                  ? t("server.network.noteTitle")
+                  : t("server.network.promoteTitle")}
             </DialogTitle>
             <DialogDescription>
               {pending?.kind === "release"
@@ -228,31 +306,49 @@ export function ServerNetworkPage() {
                       ? `${pending.allocation.displayHost || pending.allocation.ip}:${pending.allocation.port}`
                       : "",
                   })
-                : t("server.network.promoteDescription")}
+                : pending?.kind === "note"
+                  ? t("server.network.noteDescription")
+                  : t("server.network.promoteDescription")}
             </DialogDescription>
           </DialogHeader>
+          {pending?.kind === "note" && (
+            <Input
+              autoFocus
+              value={noteValue}
+              placeholder={t("server.network.notePlaceholder")}
+              onChange={(event) => setNoteValue(event.target.value)}
+            />
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)}>
               {t("common.cancel")}
             </Button>
             <Button
               variant={pending?.kind === "release" ? "destructive" : "default"}
-              disabled={release.isPending || promote.isPending}
+              disabled={
+                release.isPending || promote.isPending || saveNote.isPending
+              }
               onClick={() => {
                 if (!pending) {
                   return
                 }
                 if (pending.kind === "release") {
                   release.mutate(pending.allocation.id)
-                } else {
+                } else if (pending.kind === "promote") {
                   promote.mutate(pending.allocation.id)
+                } else {
+                  saveNote.mutate()
                 }
               }}
             >
-              {(release.isPending || promote.isPending) && <Spinner />}
+              {(release.isPending ||
+                promote.isPending ||
+                saveNote.isPending) && <Spinner />}
               {pending?.kind === "release"
                 ? t("server.network.release")
-                : t("server.network.promote")}
+                : pending?.kind === "note"
+                  ? t("common.save")
+                  : t("server.network.promote")}
             </Button>
           </DialogFooter>
         </DialogContent>

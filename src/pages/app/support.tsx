@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
   BookOpenIcon,
   ChevronRightIcon,
+  ImageIcon,
   LifeBuoyIcon,
   PlusIcon,
   SendIcon,
+  XIcon,
 } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -120,17 +122,15 @@ export function SupportPage() {
   const unread = active.filter((ticket) => ticket.hasUnreadReply).length
 
   function statusLabel(status?: string) {
-    return t(
-      `support.ticketStatus.${status || "open"}` as MessageKey,
-      { defaultValue: status || "" }
-    )
+    return t(`support.ticketStatus.${status || "open"}` as MessageKey, {
+      defaultValue: status || "",
+    })
   }
 
   function categoryLabel(category?: string) {
-    return t(
-      `support.ticketCategory.${category || "other"}` as MessageKey,
-      { defaultValue: category || "" }
-    )
+    return t(`support.ticketCategory.${category || "other"}` as MessageKey, {
+      defaultValue: category || "",
+    })
   }
 
   return (
@@ -197,10 +197,9 @@ export function SupportPage() {
               {groups.map((group) => (
                 <section key={group.category} className="flex flex-col gap-2">
                   <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                    {t(
-                      `support.helpCategory.${group.category}` as MessageKey,
-                      { defaultValue: group.category }
-                    )}
+                    {t(`support.helpCategory.${group.category}` as MessageKey, {
+                      defaultValue: group.category,
+                    })}
                   </h2>
                   <div className="flex flex-col overflow-hidden rounded-lg border">
                     {group.articles.map((entry) => (
@@ -290,10 +289,7 @@ export function SupportPage() {
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <LifeBuoyIcon className="size-3.5" />
               {t("support.statusBeforeTicket")}
-              <Link
-                to="/status"
-                className="underline-offset-4 hover:underline"
-              >
+              <Link to="/status" className="underline-offset-4 hover:underline">
                 {t("common.status")}
               </Link>
             </p>
@@ -311,7 +307,9 @@ export function SupportPage() {
               number: ticket?.number ?? ticket?.id ?? "-",
             })
           )
-          void queryClient.invalidateQueries({ queryKey: ["support", "tickets"] })
+          void queryClient.invalidateQueries({
+            queryKey: ["support", "tickets"],
+          })
           if (ticket?.id) {
             setSelectedTicket(ticket.id)
           }
@@ -368,7 +366,9 @@ function TicketGroup({
             <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
               <span>#{ticket.number ?? ticket.id}</span>
               <span>{categoryLabel(ticket.category)}</span>
-              <span>{formatDateTime(ticket.lastReplyAt || ticket.createdAt)}</span>
+              <span>
+                {formatDateTime(ticket.lastReplyAt || ticket.createdAt)}
+              </span>
               {ticket.hasUnreadReply && <span>{t("support.unreadReply")}</span>}
             </span>
           </span>
@@ -401,6 +401,7 @@ function ComposeTicketDialog({
   const [category, setCategory] = useState<string>("technical")
   const [body, setBody] = useState("")
   const [serverId, setServerId] = useState("none")
+  const [image, setImage] = useState<File | null>(null)
   const [error, setError] = useState("")
 
   const servers = useQuery({
@@ -424,23 +425,29 @@ function ComposeTicketDialog({
 
   const create = useMutation({
     mutationFn: () =>
-      supportApi.create({
-        subject: subject.trim(),
-        category,
-        body: body.trim(),
-        source: "manual",
-        serverId: serverId === "none" ? null : serverId,
-      }),
+      supportApi.create(
+        {
+          subject: subject.trim(),
+          category,
+          body: body.trim(),
+          source: "manual",
+          serverId: serverId === "none" ? null : serverId,
+        },
+        image
+      ),
     onSuccess: (ticket) => {
       setSubject("")
       setBody("")
       setCategory("technical")
       setServerId("none")
+      setImage(null)
       setError("")
       onCreated(ticket)
     },
     onError: (cause) => {
-      setError(cause instanceof Error ? cause.message : t("support.createFailed"))
+      setError(
+        cause instanceof Error ? cause.message : t("support.createFailed")
+      )
     },
   })
 
@@ -504,7 +511,9 @@ function ComposeTicketDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="none">{t("support.serverNone")}</SelectItem>
+                    <SelectItem value="none">
+                      {t("support.serverNone")}
+                    </SelectItem>
                     {(servers.data?.results ?? []).map((server) => (
                       <SelectItem key={server.uuid} value={server.uuid}>
                         {server.name}
@@ -526,6 +535,7 @@ function ComposeTicketDialog({
               onChange={(event) => setBody(event.target.value)}
             />
           </label>
+          <TicketImagePicker file={image} onChange={setImage} />
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -560,10 +570,12 @@ function TicketDetailDialog({
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const [reply, setReply] = useState("")
+  const [replyImage, setReplyImage] = useState<File | null>(null)
   const [error, setError] = useState("")
 
   useEffect(() => {
     setReply("")
+    setReplyImage(null)
     setError("")
   }, [ticketId])
 
@@ -574,9 +586,10 @@ function TicketDetailDialog({
   })
 
   const send = useMutation({
-    mutationFn: () => supportApi.reply(ticketId, reply.trim()),
+    mutationFn: () => supportApi.reply(ticketId, reply.trim(), replyImage),
     onSuccess: () => {
       setReply("")
+      setReplyImage(null)
       setError("")
       void queryClient.invalidateQueries({
         queryKey: ["support", "ticket", ticketId],
@@ -584,7 +597,9 @@ function TicketDetailDialog({
       void queryClient.invalidateQueries({ queryKey: ["support", "tickets"] })
     },
     onError: (cause) => {
-      setError(cause instanceof Error ? cause.message : t("support.replyFailed"))
+      setError(
+        cause instanceof Error ? cause.message : t("support.replyFailed")
+      )
     },
   })
 
@@ -597,7 +612,9 @@ function TicketDetailDialog({
       void queryClient.invalidateQueries({ queryKey: ["support", "tickets"] })
     },
     onError: (cause) => {
-      setError(cause instanceof Error ? cause.message : t("support.closeFailed"))
+      setError(
+        cause instanceof Error ? cause.message : t("support.closeFailed")
+      )
     },
   })
 
@@ -605,7 +622,10 @@ function TicketDetailDialog({
   const closed = data?.status === "closed"
 
   return (
-    <Dialog open={Boolean(ticketId)} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={Boolean(ticketId)}
+      onOpenChange={(open) => !open && onClose()}
+    >
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{data?.subject ?? t("support.ticketsTab")}</DialogTitle>
@@ -665,11 +685,19 @@ function TicketDetailDialog({
                               : t("common.account"))}
                       </span>
                       {staff && (
-                        <Badge variant="secondary">{t("support.staffBadge")}</Badge>
+                        <Badge variant="secondary">
+                          {t("support.staffBadge")}
+                        </Badge>
                       )}
                       <span>{formatDateTime(message.createdAt)}</span>
                     </div>
                     <p className="whitespace-pre-wrap">{message.body}</p>
+                    {message.hasImage && (
+                      <TicketMessageImage
+                        ticketId={ticketId}
+                        messageId={message.id}
+                      />
+                    )}
                   </div>
                 )
               })}
@@ -688,6 +716,7 @@ function TicketDetailDialog({
                   className="w-full resize-y rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                   onChange={(event) => setReply(event.target.value)}
                 />
+                <TicketImagePicker file={replyImage} onChange={setReplyImage} />
                 {error && <p className="text-xs text-destructive">{error}</p>}
                 <div className="flex flex-wrap justify-between gap-2">
                   <Button
@@ -721,4 +750,128 @@ function timeValue(ticket: Ticket) {
   const raw = ticket.lastReplyAt || ticket.createdAt
   const value = raw ? new Date(raw).getTime() : 0
   return Number.isNaN(value) ? 0 : value
+}
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
+const IMAGE_MAX_SIZE = 2 * 1024 * 1024
+
+function TicketImagePicker({
+  file,
+  onChange,
+}: {
+  file: File | null
+  onChange: (file: File | null) => void
+}) {
+  const { t } = useI18n()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState("")
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file])
+
+  useEffect(() => {
+    return () => {
+      if (preview) {
+        URL.revokeObjectURL(preview)
+      }
+    }
+  }, [preview])
+
+  function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const picked = event.target.files?.[0]
+    event.target.value = ""
+    if (!picked) {
+      return
+    }
+    if (!IMAGE_TYPES.includes(picked.type)) {
+      setError(t("support.imageInvalidType"))
+      return
+    }
+    if (picked.size > IMAGE_MAX_SIZE) {
+      setError(t("support.imageTooLarge"))
+      return
+    }
+    setError("")
+    onChange(picked)
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <input
+        ref={inputRef}
+        type="file"
+        accept={IMAGE_TYPES.join(",")}
+        className="hidden"
+        onChange={handleFile}
+      />
+      {file && preview ? (
+        <div className="flex items-center gap-2">
+          <img
+            src={preview}
+            alt=""
+            className="max-h-24 w-fit rounded-lg border object-contain"
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setError("")
+              onChange(null)
+            }}
+          >
+            <XIcon />
+            {t("support.imageRemove")}
+          </Button>
+        </div>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() => inputRef.current?.click()}
+        >
+          <ImageIcon />
+          {t("support.imageAttach")}
+        </Button>
+      )}
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+function TicketMessageImage({
+  ticketId,
+  messageId,
+}: {
+  ticketId: string
+  messageId: string
+}) {
+  const image = useQuery({
+    queryKey: ["support", "image", ticketId, messageId],
+    queryFn: () => supportApi.messageImage(ticketId, messageId),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+
+  useEffect(() => {
+    return () => {
+      if (image.data) {
+        URL.revokeObjectURL(image.data)
+      }
+    }
+  }, [image.data])
+
+  if (image.isLoading) {
+    return <Spinner />
+  }
+
+  if (!image.data) {
+    return null
+  }
+
+  return (
+    <img
+      src={image.data}
+      alt=""
+      className="max-h-64 w-fit rounded-lg border object-contain"
+    />
+  )
 }

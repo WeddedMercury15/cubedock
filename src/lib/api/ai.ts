@@ -62,4 +62,27 @@ export const aiApi = {
         position,
       }
     ),
+  deleteSession: (uuid: string, id: string) =>
+    api.delete<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/`
+    ),
+  completeSession: (uuid: string, id: string, summary: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/complete/`,
+      { summary }
+    ),
+  failSession: (uuid: string, id: string, reason: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/fail/`,
+      { reason }
+    ),
+  rollbackSession: (uuid: string, id: string, reason: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/rollback/`,
+      { reason }
+    ),
+  usage: (uuid: string) =>
+    api.get<Record<string, unknown>>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/usage/`
+    ),
 }

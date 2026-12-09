@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from "react"
 import { useParams } from "@tanstack/react-router"
 import { FitAddon } from "@xterm/addon-fit"
 import { Terminal } from "@xterm/xterm"
-import { RotateCwIcon } from "lucide-react"
+import {
+  ArrowDownToLineIcon,
+  CopyIcon,
+  RotateCwIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
@@ -101,12 +106,17 @@ function lineText(value: unknown) {
   return JSON.stringify(value)
 }
 
-const TERMINAL_REPORT_PREFIX =
-  /^(?:(?:\^\[)?\[\??\d+(?:;\d+)*\$?[A-Za-z])+/
+const TERMINAL_REPORT_PREFIX = /^(?:(?:\^\[)?\[\??\d+(?:;\d+)*\$?[A-Za-z])+/
+
+function normalizeLines(value: unknown) {
+  return lineText(value)
+    .split(/\r?\n/)
+    .map((line) => line.replace(TERMINAL_REPORT_PREFIX, ""))
+}
 
 function writeOutput(term: Terminal, value: unknown) {
-  for (const rawLine of lineText(value).split(/\r?\n/)) {
-    term.writeln(rawLine.replace(TERMINAL_REPORT_PREFIX, ""))
+  for (const line of normalizeLines(value)) {
+    term.writeln(line)
   }
 }
 
@@ -120,7 +130,7 @@ function createConsoleInput() {
     let writes = ""
     let submit: string | null = null
 
-    for (let index = 0; index < data.length; ) {
+    for (let index = 0; index < data.length;) {
       if (data[index] === "\x1b") {
         const match = ESCAPE_SEQUENCE.exec(data.slice(index))
         index += match ? match[0].length : 1
@@ -175,6 +185,10 @@ export function ServerConsolePage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const touchControllerRef = useRef<TerminalTouchController | null>(null)
+  const linesRef = useRef<string[]>([])
+  const autoScrollRef = useRef(true)
+  const [autoScroll, setAutoScroll] = useState(true)
+  const [toolbarNotice, setToolbarNotice] = useState("")
   const [connection, setConnection] = useState<ConnectionState>("connecting")
   const [touchMenu, setTouchMenu] = useState<TerminalTouchMenuState | null>(
     null
@@ -301,14 +315,26 @@ export function ServerConsolePage() {
                 ? message.data
                 : [message.data]
               for (const line of lines) {
+                for (const text of normalizeLines(line)) {
+                  linesRef.current.push(text)
+                }
                 writeOutput(term, line)
+              }
+              if (autoScrollRef.current) {
+                term.scrollToBottom()
               }
             } else if (message.event === "console:history") {
               const lines = Array.isArray(message.data)
                 ? message.data
                 : [message.data]
               for (const line of lines) {
+                for (const text of normalizeLines(line)) {
+                  linesRef.current.push(text)
+                }
                 writeOutput(term, line)
+              }
+              if (autoScrollRef.current) {
+                term.scrollToBottom()
               }
             } else if (message.event === "console:error") {
               term.writeln(`\x1b[31m${lineText(message.data)}\x1b[0m`)
@@ -385,6 +411,53 @@ export function ServerConsolePage() {
         ? t("server.console.connecting")
         : t("server.console.disconnected")
 
+  async function copyLogs() {
+    const text = linesRef.current.join("\n")
+    if (!text) {
+      setToolbarNotice(t("server.console.noLogs"))
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+      setToolbarNotice(t("server.console.copied"))
+    } catch {
+      setToolbarNotice(t("server.console.copyFailed"))
+    }
+  }
+
+  function downloadLogs() {
+    const text = linesRef.current.join("\n")
+    if (!text) {
+      setToolbarNotice(t("server.console.noLogs"))
+      return
+    }
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `console-${uuid}-${new Date()
+      .toISOString()
+      .replace(/[:.]/g, "-")}.log`
+    link.click()
+    URL.revokeObjectURL(url)
+    setToolbarNotice(t("server.console.downloaded"))
+  }
+
+  function clearLogs() {
+    termRef.current?.clear()
+    linesRef.current = []
+    setToolbarNotice("")
+  }
+
+  function toggleAutoScroll() {
+    const next = !autoScroll
+    setAutoScroll(next)
+    autoScrollRef.current = next
+    if (next) {
+      termRef.current?.scrollToBottom()
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -395,16 +468,39 @@ export function ServerConsolePage() {
           {connection === "connecting" && <Spinner />}
           {label}
         </Badge>
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto"
-          onClick={() => setAttempt((value) => value + 1)}
-        >
-          <RotateCwIcon data-icon="inline-start" />
-          {t("server.console.reconnect")}
-        </Button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => void copyLogs()}>
+            <CopyIcon />
+            {t("server.console.copyLogs")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={downloadLogs}>
+            <ArrowDownToLineIcon />
+            {t("server.console.downloadLogs")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={clearLogs}>
+            <Trash2Icon />
+            {t("server.console.clearLogs")}
+          </Button>
+          <Button
+            variant={autoScroll ? "secondary" : "outline"}
+            size="sm"
+            onClick={toggleAutoScroll}
+          >
+            {t("server.console.autoScroll")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            <RotateCwIcon data-icon="inline-start" />
+            {t("server.console.reconnect")}
+          </Button>
+        </div>
       </div>
+      {toolbarNotice && (
+        <span className="text-xs text-muted-foreground">{toolbarNotice}</span>
+      )}
       <div
         ref={containerRef}
         className={cn(
