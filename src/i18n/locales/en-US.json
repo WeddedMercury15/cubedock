@@ -586,7 +586,11 @@
     "socialProviderDevMock": "Mock account",
     "socialNoneAvailable": "No third-party accounts available to link",
     "membershipTab": "Membership",
-    "referralTab": "Referral"
+    "referralTab": "Referral",
+    "tabs": {
+      "overview": "Overview",
+      "security": "Security & Links"
+    }
   },
   "announcements": {
     "title": "Announcements",

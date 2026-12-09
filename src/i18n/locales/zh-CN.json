@@ -586,7 +586,11 @@
     "socialProviderDevMock": "模拟账号",
     "socialNoneAvailable": "当前没有可绑定的第三方账号",
     "membershipTab": "会员中心",
-    "referralTab": "推广返利"
+    "referralTab": "推广返利",
+    "tabs": {
+      "overview": "账户概览",
+      "security": "安全与绑定"
+    }
   },
   "announcements": {
     "title": "站内公告",
