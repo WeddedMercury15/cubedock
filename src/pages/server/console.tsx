@@ -10,6 +10,12 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { serversApi } from "@/lib/api/servers"
+import {
+  attachTerminalTouchControls,
+  type TerminalTouchController,
+  type TerminalTouchMenuState,
+} from "@/lib/terminal/touch-controls"
+import { convertTerminalOutputToPlainText } from "@/lib/terminal/text"
 import { cn } from "@/lib/utils"
 
 import "@xterm/xterm/css/xterm.css"
@@ -110,11 +116,17 @@ export function ServerConsolePage() {
   const params = useParams({ strict: false }) as { uuid?: string }
   const uuid = params.uuid ?? ""
   const containerRef = useRef<HTMLDivElement>(null)
+  const termRef = useRef<Terminal | null>(null)
+  const touchControllerRef = useRef<TerminalTouchController | null>(null)
   const [connection, setConnection] = useState<ConnectionState>("connecting")
+  const [touchMenu, setTouchMenu] = useState<TerminalTouchMenuState | null>(
+    null
+  )
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!uuid || !containerRef.current) {
+    const element = containerRef.current
+    if (!uuid || !element) {
       return
     }
 
@@ -122,20 +134,81 @@ export function ServerConsolePage() {
       convertEol: true,
       cursorBlink: true,
       fontSize: 13,
+      lineHeight: 1.4,
+      rightClickSelectsWord: true,
+      scrollback: 10000,
+      allowProposedApi: true,
       fontFamily:
         "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
       theme: isDark
-        ? { background: "#0a0a0a", foreground: "#e4e4e7" }
-        : { background: "#ffffff", foreground: "#18181b" },
+        ? {
+            background: "#0a0a0a",
+            foreground: "#e4e4e7",
+            cursor: "#e4e4e7",
+            selectionBackground: "rgba(228, 228, 231, 0.3)",
+          }
+        : {
+            background: "#ffffff",
+            foreground: "#18181b",
+            cursor: "#18181b",
+            selectionBackground: "rgba(24, 24, 27, 0.24)",
+          },
     })
+    termRef.current = term
     const fitAddon = new FitAddon()
     term.loadAddon(fitAddon)
-    term.open(containerRef.current)
+    term.open(element)
     fitAddon.fit()
+
+    term.attachCustomKeyEventHandler((event) => {
+      if (
+        event.type === "keydown" &&
+        (event.ctrlKey || event.metaKey) &&
+        event.code === "KeyC" &&
+        term.hasSelection()
+      ) {
+        return false
+      }
+      return true
+    })
+
+    const isTouchCapable =
+      window.matchMedia("(pointer: coarse)").matches ||
+      navigator.maxTouchPoints > 0
+
+    if (isTouchCapable) {
+      touchControllerRef.current = attachTerminalTouchControls({
+        element,
+        terminal: term,
+        onMenuChange: setTouchMenu,
+      })
+    }
 
     let socket: WebSocket | null = null
     let disposed = false
     let resizeTimer = 0
+
+    const sendResize = () => {
+      if (socket?.readyState === WebSocket.OPEN) {
+        socket.send(
+          JSON.stringify({
+            event: "console:resize",
+            data: { cols: term.cols, rows: term.rows },
+          })
+        )
+      }
+    }
+
+    const remeasureTimer = window.setTimeout(() => {
+      if (disposed) {
+        return
+      }
+      const size = term.options.fontSize ?? 13
+      term.options.fontSize = size + 1
+      term.options.fontSize = size
+      fitAddon.fit()
+      sendResize()
+    }, 600)
 
     setConnection("connecting")
     term.writeln(`\x1b[2m${t("server.console.connecting")}\x1b[0m`)
@@ -152,12 +225,7 @@ export function ServerConsolePage() {
         socket.onopen = () => {
           setConnection("connected")
           fitAddon.fit()
-          socket?.send(
-            JSON.stringify({
-              event: "console:resize",
-              data: { cols: term.cols, rows: term.rows },
-            })
-          )
+          sendResize()
         }
 
         socket.onmessage = (event) => {
@@ -228,14 +296,7 @@ export function ServerConsolePage() {
       window.clearTimeout(resizeTimer)
       resizeTimer = window.setTimeout(() => {
         fitAddon.fit()
-        if (socket?.readyState === WebSocket.OPEN) {
-          socket.send(
-            JSON.stringify({
-              event: "console:resize",
-              data: { cols: term.cols, rows: term.rows },
-            })
-          )
-        }
+        sendResize()
       }, 150)
     }
 
@@ -245,7 +306,12 @@ export function ServerConsolePage() {
       disposed = true
       window.removeEventListener("resize", onResize)
       window.clearTimeout(resizeTimer)
+      window.clearTimeout(remeasureTimer)
       inputDisposable.dispose()
+      touchControllerRef.current?.detach()
+      touchControllerRef.current = null
+      termRef.current = null
+      setTouchMenu(null)
       socket?.close()
       term.dispose()
     }
@@ -281,10 +347,44 @@ export function ServerConsolePage() {
       <div
         ref={containerRef}
         className={cn(
-          "h-[60svh] min-h-80 overflow-hidden rounded-lg border p-2",
+          "relative h-[60svh] min-h-80 overflow-hidden rounded-lg border p-2",
           isDark ? "bg-[#0a0a0a]" : "bg-white"
         )}
       />
+      {touchMenu?.open && (
+        <div
+          className="fixed z-50 flex items-center gap-1 rounded-lg border bg-popover p-1 shadow-md"
+          style={{
+            left: touchMenu.x,
+            top: touchMenu.y,
+            transform: "translate(-50%, -100%)",
+          }}
+        >
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={!touchMenu.canCopy}
+            onClick={async () => {
+              const selection = termRef.current?.getSelection()
+              if (selection) {
+                await navigator.clipboard.writeText(
+                  convertTerminalOutputToPlainText(selection)
+                )
+              }
+              touchControllerRef.current?.clearSelection()
+            }}
+          >
+            {t("common.copy")}
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => touchControllerRef.current?.clearSelection()}
+          >
+            {t("common.cancel")}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

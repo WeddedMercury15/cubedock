@@ -180,3 +180,86 @@
     @apply rounded-lg border;
   }
 }
+
+.xterm {
+  height: 100%;
+}
+
+.xterm-viewport {
+  height: 100% !important;
+  background-color: inherit !important;
+  scrollbar-width: thin;
+}
+
+.xterm-touch-host {
+  overscroll-behavior: contain;
+  -webkit-touch-callout: none;
+}
+
+.xterm-touch-host .xterm-viewport {
+  overscroll-behavior: contain;
+}
+
+.xterm-touch-host.touch-scrolling {
+  touch-action: none;
+}
+
+.xterm-touch-selection-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.xterm-touch-selection-handle {
+  position: absolute;
+  width: 32px;
+  height: 38px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.xterm-touch-selection-handle::before {
+  position: absolute;
+  top: -1px;
+  width: 2px;
+  height: 17px;
+  background: var(--primary);
+  content: "";
+}
+
+.xterm-touch-selection-handle::after {
+  position: absolute;
+  top: 13px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--popover);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  content: "";
+}
+
+.xterm-touch-selection-handle.is-start {
+  transform: translateX(-32px);
+}
+
+.xterm-touch-selection-handle.is-start::before {
+  right: 0;
+}
+
+.xterm-touch-selection-handle.is-start::after {
+  right: -8px;
+}
+
+.xterm-touch-selection-handle.is-end::before {
+  left: 0;
+}
+
+.xterm-touch-selection-handle.is-end::after {
+  left: -8px;
+}
+
+.xterm-touch-selection-handle.is-dragging::after {
+  transform: scale(1.12);
+}
