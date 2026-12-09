@@ -832,7 +832,8 @@
       "created": "创建时间",
       "resources": "资源配置",
       "metrics": "资源监控",
-      "metricsHint": "实时查看 CPU、内存、磁盘与网络用量。",
+      "metricsHint": "最近 6 小时 CPU 与内存使用趋势。",
+      "metricsUnavailable": "暂时无法加载监控数据。",
       "openMetrics": "查看监控"
     },
     "console": {

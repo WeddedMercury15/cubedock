@@ -832,7 +832,8 @@
       "created": "Created",
       "resources": "Resources",
       "metrics": "Resource metrics",
-      "metricsHint": "Live CPU, memory, disk and network usage.",
+      "metricsHint": "CPU and memory usage over the last 6 hours.",
+      "metricsUnavailable": "Monitoring data is unavailable right now.",
       "openMetrics": "View metrics"
     },
     "console": {
