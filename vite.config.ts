@@ -21,6 +21,7 @@ const proxy = {
     target: "https://console.cubedock.cn",
     changeOrigin: true,
     ws: true,
+    headers: { Origin: "https://cubedock.cn" },
     rewrite: (path: string) => path.replace(/^\/ws-proxy/, ""),
   },
 }

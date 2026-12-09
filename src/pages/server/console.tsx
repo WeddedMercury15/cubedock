@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { serversApi } from "@/lib/api/servers"
+import { cn } from "@/lib/utils"
 
 import "@xterm/xterm/css/xterm.css"
 
@@ -49,6 +50,10 @@ function lineText(value: unknown) {
 export function ServerConsolePage() {
   const { t } = useI18n()
   const { theme } = useTheme()
+  const isDark =
+    theme === "dark" ||
+    (theme === "system" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches)
   const params = useParams({ strict: false }) as { uuid?: string }
   const uuid = params.uuid ?? ""
   const containerRef = useRef<HTMLDivElement>(null)
@@ -66,10 +71,9 @@ export function ServerConsolePage() {
       fontSize: 13,
       fontFamily:
         "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-      theme:
-        theme === "light"
-          ? { background: "#ffffff", foreground: "#18181b" }
-          : { background: "#0a0a0a", foreground: "#e4e4e7" },
+      theme: isDark
+        ? { background: "#0a0a0a", foreground: "#e4e4e7" }
+        : { background: "#ffffff", foreground: "#18181b" },
     })
     const fitAddon = new FitAddon()
     term.loadAddon(fitAddon)
@@ -134,12 +138,15 @@ export function ServerConsolePage() {
 
         socket.onerror = () => {
           setConnection("error")
+          term.writeln("\x1b[31mWebSocket error\x1b[0m")
         }
 
-        socket.onclose = () => {
+        socket.onclose = (event) => {
           if (!disposed) {
             setConnection("disconnected")
-            term.writeln(`\x1b[2m${t("server.console.disconnected")}\x1b[0m`)
+            term.writeln(
+              `\x1b[2m${t("server.console.disconnected")} (${event.code}${event.reason ? `: ${event.reason}` : ""})\x1b[0m`
+            )
           }
         }
       })
@@ -181,7 +188,7 @@ export function ServerConsolePage() {
       socket?.close()
       term.dispose()
     }
-  }, [uuid, attempt, t, theme])
+  }, [uuid, attempt, t, isDark])
 
   const label =
     connection === "connected"
@@ -212,7 +219,10 @@ export function ServerConsolePage() {
       </div>
       <div
         ref={containerRef}
-        className="h-[60svh] min-h-80 overflow-hidden rounded-lg border bg-[#0a0a0a] p-2"
+        className={cn(
+          "h-[60svh] min-h-80 overflow-hidden rounded-lg border p-2",
+          isDark ? "bg-[#0a0a0a]" : "bg-white"
+        )}
       />
     </div>
   )
