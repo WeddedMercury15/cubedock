@@ -702,18 +702,6 @@ export function ServerPluginsPage() {
     dialogReason && dialogReason !== dialogReasonKey
       ? dialogReason
       : (installing?.compatibilityReason ?? "")
-  const dialogSubtitle = installing
-    ? [
-        sourceLabel(installing.source),
-        installing.itemType === "modpack"
-          ? t("server.plugins.typeModpack")
-          : installing.itemType === "mod"
-            ? t("server.plugins.typeMod")
-            : "",
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : ""
   const dialogTitle = (() => {
     if (!installing) {
       return ""
@@ -1285,21 +1273,53 @@ export function ServerPluginsPage() {
         onOpenChange={(open) => !open && setInstalling(null)}
       >
         <DialogContent className="sm:max-w-md">
-          <DialogHeader className="items-center gap-2 text-center">
-            <div className="flex size-16 items-center justify-center overflow-hidden rounded-xl bg-muted">
-              {installing?.iconUrl ? (
-                <img
-                  src={installing.iconUrl}
-                  alt=""
-                  className="size-full object-cover"
-                />
-              ) : (
-                <PuzzleIcon className="size-7 text-muted-foreground" />
-              )}
+          <DialogHeader>
+            <div className="flex items-start gap-3">
+              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                {installing?.iconUrl ? (
+                  <img
+                    src={installing.iconUrl}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <PuzzleIcon className="size-6 text-muted-foreground" />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <DialogTitle className="truncate text-base">
+                  {dialogTitle}
+                </DialogTitle>
+                <DialogDescription className="flex flex-wrap items-center gap-1.5">
+                  {installing && (
+                    <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium">
+                      <PluginSourceIcon
+                        source={installing.source}
+                        className="size-3"
+                      />
+                      {sourceLabel(installing.source)}
+                    </span>
+                  )}
+                  {installing?.itemType === "modpack" && (
+                    <span className="text-xs text-muted-foreground">
+                      {t("server.plugins.typeModpack")}
+                    </span>
+                  )}
+                  {installing?.itemType === "mod" && (
+                    <span className="text-xs text-muted-foreground">
+                      {t("server.plugins.typeMod")}
+                    </span>
+                  )}
+                </DialogDescription>
+              </div>
             </div>
-            <DialogTitle className="text-lg">{dialogTitle}</DialogTitle>
-            <DialogDescription>{dialogSubtitle}</DialogDescription>
           </DialogHeader>
+
+          {installing && displayDescription(installing) && (
+            <p className="line-clamp-3 text-sm text-muted-foreground">
+              {displayDescription(installing)}
+            </p>
+          )}
 
           <div className="divide-y rounded-xl border">
             <InstallFact
