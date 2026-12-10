@@ -7,10 +7,10 @@ import type {
 } from "./types"
 
 export const pluginsApi = {
-  installed: (uuid: string) =>
+  installed: (uuid: string, query: { limit?: number; offset?: number } = {}) =>
     api.get<PluginInstallListResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/plugins/`,
-      { query: { limit: 100 } }
+      { query: { limit: 20, offset: 0, ...query } }
     ),
   updates: (uuid: string) =>
     api.get<PluginUpdatesResponse>(
@@ -18,19 +18,29 @@ export const pluginsApi = {
     ),
   catalog: (
     uuid: string,
-    query: { q?: string; limit?: number; offset?: number } = {}
+    query: {
+      q?: string
+      compatibility?: string
+      limit?: number
+      offset?: number
+    } = {}
   ) =>
     api.get<PluginCatalogResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/plugins/catalog/`,
       { query: { limit: 24, offset: 0, ...query } }
     ),
-  install: (uuid: string, item: PluginCatalogItem) =>
+  install: (
+    uuid: string,
+    item: PluginCatalogItem,
+    options: { force?: boolean } = {}
+  ) =>
     api.post<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/plugins/`,
       {
         pluginId: item.id,
         version: item.version,
         item_type: item.itemType,
+        force: options.force || undefined,
       }
     ),
   remove: (uuid: string, id: string) =>

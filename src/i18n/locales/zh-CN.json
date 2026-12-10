@@ -187,35 +187,92 @@
     },
     "reasons": {
       "minecraft": {
-        "version": { "title": "版本不一致", "detail": "客户端版本需与服务器一致，请对照上方版本号。" },
-        "mods": { "title": "缺少模组", "detail": "模组服 / 整合包需安装服主要求的内容后再进。" },
-        "auth": { "title": "正版验证", "detail": "服务器开了正版验证时，离线账号无法进入。" },
-        "stale": { "title": "旧地址或代理", "detail": "确认粘贴的是本页地址，并暂时关闭代理 / VPN。" }
+        "version": {
+          "title": "版本不一致",
+          "detail": "客户端版本需与服务器一致，请对照上方版本号。"
+        },
+        "mods": {
+          "title": "缺少模组",
+          "detail": "模组服 / 整合包需安装服主要求的内容后再进。"
+        },
+        "auth": {
+          "title": "正版验证",
+          "detail": "服务器开了正版验证时，离线账号无法进入。"
+        },
+        "stale": {
+          "title": "旧地址或代理",
+          "detail": "确认粘贴的是本页地址，并暂时关闭代理 / VPN。"
+        }
       },
       "minecraft-bedrock": {
-        "edition": { "title": "版本类型不对", "detail": "基岩版与 Java 版不能互通，请确认你用的是基岩版。" },
-        "port": { "title": "端口填错", "detail": "冒号后面的数字才是端口，需单独填入。" },
-        "network": { "title": "网络拦截 UDP", "detail": "部分网络环境会拦截 UDP，可换网络后再试。" }
+        "edition": {
+          "title": "版本类型不对",
+          "detail": "基岩版与 Java 版不能互通，请确认你用的是基岩版。"
+        },
+        "port": {
+          "title": "端口填错",
+          "detail": "冒号后面的数字才是端口，需单独填入。"
+        },
+        "network": {
+          "title": "网络拦截 UDP",
+          "detail": "部分网络环境会拦截 UDP，可换网络后再试。"
+        }
       },
       "terraria": {
-        "difficulty": { "title": "难度不匹配", "detail": "人物难度 / 世界难度需与服务器要求一致。" },
-        "port": { "title": "端口填错", "detail": "确认冒号后的端口数字没有抄错。" },
-        "mods": { "title": "缺少模组", "detail": "模组服需要安装对应的 tModLoader 模组。" }
+        "difficulty": {
+          "title": "难度不匹配",
+          "detail": "人物难度 / 世界难度需与服务器要求一致。"
+        },
+        "port": {
+          "title": "端口填错",
+          "detail": "确认冒号后的端口数字没有抄错。"
+        },
+        "mods": {
+          "title": "缺少模组",
+          "detail": "模组服需要安装对应的 tModLoader 模组。"
+        }
       },
       "stardew-valley": {
-        "coop": { "title": "进服入口不对", "detail": "需通过「合作 → 加入局域网 / IP」进入，不是普通读档。" },
-        "port": { "title": "端口填错", "detail": "默认端口多为 24642，请核对冒号后的数字。" },
-        "host": { "title": "主机尚未就绪", "detail": "服主可能还没创建农场，或刚重启仍在重开主机。" }
+        "coop": {
+          "title": "进服入口不对",
+          "detail": "需通过「合作 → 加入局域网 / IP」进入，不是普通读档。"
+        },
+        "port": {
+          "title": "端口填错",
+          "detail": "默认端口多为 24642，请核对冒号后的数字。"
+        },
+        "host": {
+          "title": "主机尚未就绪",
+          "detail": "服主可能还没创建农场，或刚重启仍在重开主机。"
+        }
       },
       "dont-starve-together": {
-        "connect": { "title": "未用直接连接", "detail": "请用「直接连接」，不要只在大厅里搜索。" },
-        "port": { "title": "端口或密码错误", "detail": "核对端口，以及服主是否设置了密码。" },
-        "host": { "title": "未开放直连", "detail": "服主需开启公开 / 直连后才能加入。" }
+        "connect": {
+          "title": "未用直接连接",
+          "detail": "请用「直接连接」，不要只在大厅里搜索。"
+        },
+        "port": {
+          "title": "端口或密码错误",
+          "detail": "核对端口，以及服主是否设置了密码。"
+        },
+        "host": {
+          "title": "未开放直连",
+          "detail": "服主需开启公开 / 直连后才能加入。"
+        }
       },
       "generic": {
-        "version": { "title": "版本不一致", "detail": "确认你的游戏版本与服主一致。" },
-        "address": { "title": "地址抄错", "detail": "再核对一次 IP 与端口，尤其是冒号后的数字。" },
-        "proxy": { "title": "代理干扰", "detail": "关闭可能干扰联机的代理 / VPN 后再试。" }
+        "version": {
+          "title": "版本不一致",
+          "detail": "确认你的游戏版本与服主一致。"
+        },
+        "address": {
+          "title": "地址抄错",
+          "detail": "再核对一次 IP 与端口，尤其是冒号后的数字。"
+        },
+        "proxy": {
+          "title": "代理干扰",
+          "detail": "关闭可能干扰联机的代理 / VPN 后再试。"
+        }
       }
     }
   },
@@ -1663,6 +1720,18 @@
       "install": "安装",
       "installTitle": "安装插件",
       "installDescription": "确定要安装 {name} 吗？",
+      "forceInstall": "强制安装",
+      "forceInstallWarning": "该插件与当前服务器版本不兼容，强制安装可能导致服务器异常。",
+      "compatibility": "兼容性",
+      "compatibilityAll": "全部兼容性",
+      "compatibilityCompatible": "兼容",
+      "compatibilityIncompatible": "不兼容",
+      "compatibilityUnknown": "未知",
+      "range": "显示 {from}–{to}，共 {count} 条",
+      "perPage": "每页 {size} 条",
+      "pageOf": "第 {page} / {pages} 页",
+      "previous": "上一页",
+      "next": "下一页",
       "removeTitle": "移除插件",
       "removeDescription": "确定要移除 {name} 吗？"
     },

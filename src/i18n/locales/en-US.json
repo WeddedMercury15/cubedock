@@ -187,35 +187,92 @@
     },
     "reasons": {
       "minecraft": {
-        "version": { "title": "Version mismatch", "detail": "Your client version must match the server — check the version above." },
-        "mods": { "title": "Missing mods", "detail": "Modded / modpack servers need the required content installed first." },
-        "auth": { "title": "Online-mode auth", "detail": "Offline accounts cannot join servers with online-mode enabled." },
-        "stale": { "title": "Stale address or proxy", "detail": "Paste the address from this page, and temporarily disable VPN / proxy." }
+        "version": {
+          "title": "Version mismatch",
+          "detail": "Your client version must match the server — check the version above."
+        },
+        "mods": {
+          "title": "Missing mods",
+          "detail": "Modded / modpack servers need the required content installed first."
+        },
+        "auth": {
+          "title": "Online-mode auth",
+          "detail": "Offline accounts cannot join servers with online-mode enabled."
+        },
+        "stale": {
+          "title": "Stale address or proxy",
+          "detail": "Paste the address from this page, and temporarily disable VPN / proxy."
+        }
       },
       "minecraft-bedrock": {
-        "edition": { "title": "Wrong edition", "detail": "Bedrock and Java are not compatible — confirm you are on Bedrock." },
-        "port": { "title": "Wrong port", "detail": "The number after the colon is the port and must be entered separately." },
-        "network": { "title": "UDP blocked", "detail": "Some networks block UDP — try another network." }
+        "edition": {
+          "title": "Wrong edition",
+          "detail": "Bedrock and Java are not compatible — confirm you are on Bedrock."
+        },
+        "port": {
+          "title": "Wrong port",
+          "detail": "The number after the colon is the port and must be entered separately."
+        },
+        "network": {
+          "title": "UDP blocked",
+          "detail": "Some networks block UDP — try another network."
+        }
       },
       "terraria": {
-        "difficulty": { "title": "Difficulty mismatch", "detail": "Character / world difficulty must match what the server expects." },
-        "port": { "title": "Wrong port", "detail": "Double-check the port number after the colon." },
-        "mods": { "title": "Missing mods", "detail": "Modded servers need the matching tModLoader mods." }
+        "difficulty": {
+          "title": "Difficulty mismatch",
+          "detail": "Character / world difficulty must match what the server expects."
+        },
+        "port": {
+          "title": "Wrong port",
+          "detail": "Double-check the port number after the colon."
+        },
+        "mods": {
+          "title": "Missing mods",
+          "detail": "Modded servers need the matching tModLoader mods."
+        }
       },
       "stardew-valley": {
-        "coop": { "title": "Wrong join path", "detail": "Join via Co-op → LAN / IP, not by loading a single-player save." },
-        "port": { "title": "Wrong port", "detail": "Default is often 24642 — verify the number after the colon." },
-        "host": { "title": "Host not ready", "detail": "The host may not have created a farm yet, or is still re-hosting after a restart." }
+        "coop": {
+          "title": "Wrong join path",
+          "detail": "Join via Co-op → LAN / IP, not by loading a single-player save."
+        },
+        "port": {
+          "title": "Wrong port",
+          "detail": "Default is often 24642 — verify the number after the colon."
+        },
+        "host": {
+          "title": "Host not ready",
+          "detail": "The host may not have created a farm yet, or is still re-hosting after a restart."
+        }
       },
       "dont-starve-together": {
-        "connect": { "title": "Not using Direct Connect", "detail": "Use Direct Connect instead of only browsing the lobby." },
-        "port": { "title": "Wrong port or password", "detail": "Check the port and whether the host set a password." },
-        "host": { "title": "Direct join disabled", "detail": "The host needs to enable public / direct join." }
+        "connect": {
+          "title": "Not using Direct Connect",
+          "detail": "Use Direct Connect instead of only browsing the lobby."
+        },
+        "port": {
+          "title": "Wrong port or password",
+          "detail": "Check the port and whether the host set a password."
+        },
+        "host": {
+          "title": "Direct join disabled",
+          "detail": "The host needs to enable public / direct join."
+        }
       },
       "generic": {
-        "version": { "title": "Version mismatch", "detail": "Confirm your game version matches the host." },
-        "address": { "title": "Address typo", "detail": "Double-check the IP and port, especially the number after the colon." },
-        "proxy": { "title": "Proxy interference", "detail": "Disable VPN / proxy that may interfere, then retry." }
+        "version": {
+          "title": "Version mismatch",
+          "detail": "Confirm your game version matches the host."
+        },
+        "address": {
+          "title": "Address typo",
+          "detail": "Double-check the IP and port, especially the number after the colon."
+        },
+        "proxy": {
+          "title": "Proxy interference",
+          "detail": "Disable VPN / proxy that may interfere, then retry."
+        }
       }
     }
   },
@@ -1663,6 +1720,18 @@
       "install": "Install",
       "installTitle": "Install plugin",
       "installDescription": "Install {name}?",
+      "forceInstall": "Install anyway",
+      "forceInstallWarning": "This plugin is marked incompatible with the current server version. Forcing installation may break the server.",
+      "compatibility": "Compatibility",
+      "compatibilityAll": "All",
+      "compatibilityCompatible": "Compatible",
+      "compatibilityIncompatible": "Incompatible",
+      "compatibilityUnknown": "Unknown",
+      "range": "Showing {from}–{to} of {count}",
+      "perPage": "{size} per page",
+      "pageOf": "Page {page} of {pages}",
+      "previous": "Previous",
+      "next": "Next",
       "removeTitle": "Remove plugin",
       "removeDescription": "Remove {name}?"
     },

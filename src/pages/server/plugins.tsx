@@ -1,9 +1,17 @@
-import { useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
 import {
   ArrowUpCircleIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   DownloadIcon,
+  PackageIcon,
   PuzzleIcon,
   RefreshCwIcon,
   SearchIcon,
@@ -30,6 +38,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
@@ -39,25 +54,124 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useI18n } from "@/i18n"
 import { pluginsApi } from "@/lib/api/plugins"
 import type { PluginCatalogItem, PluginInstall } from "@/lib/api/types"
+import { cn } from "@/lib/utils"
+
+type CompatibilityFilter = "all" | "compatible" | "incompatible" | "unknown"
+
+const COMPATIBILITY_LABEL = {
+  compatible: "server.plugins.compatibilityCompatible",
+  incompatible: "server.plugins.compatibilityIncompatible",
+  unknown: "server.plugins.compatibilityUnknown",
+} as const
+
+const MARKET_PAGE_SIZES = [12, 24, 48]
+const INSTALLED_PAGE_SIZES = [10, 20, 50]
+
+function PaginationBar({
+  page,
+  pageSize,
+  total,
+  pageSizes,
+  loading,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  page: number
+  pageSize: number
+  total: number
+  pageSizes: number[]
+  loading?: boolean
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
+}) {
+  const { t } = useI18n()
+  const pages = Math.max(1, Math.ceil(total / pageSize))
+  const current = Math.min(page, pages)
+  const from = total === 0 ? 0 : (current - 1) * pageSize + 1
+  const to = Math.min(total, current * pageSize)
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-xs text-muted-foreground">
+        {t("server.plugins.range", { from, to, count: total })}
+      </p>
+      <div className="flex items-center gap-2">
+        <Select
+          value={String(pageSize)}
+          items={pageSizes.map((size) => ({
+            value: String(size),
+            label: t("server.plugins.perPage", { size }),
+          }))}
+          onValueChange={(value) => onPageSizeChange(Number(value ?? pageSize))}
+        >
+          <SelectTrigger size="sm" className="w-30">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {pageSizes.map((size) => (
+              <SelectItem key={size} value={String(size)}>
+                {t("server.plugins.perPage", { size })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <span className="text-xs whitespace-nowrap text-muted-foreground">
+          {t("server.plugins.pageOf", { page: current, pages })}
+        </span>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label={t("server.plugins.previous")}
+          disabled={loading || current <= 1}
+          onClick={() => onPageChange(current - 1)}
+        >
+          <ChevronLeftIcon />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label={t("server.plugins.next")}
+          disabled={loading || current >= pages}
+          onClick={() => onPageChange(current + 1)}
+        >
+          <ChevronRightIcon />
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 export function ServerPluginsPage() {
   const { t } = useI18n()
   const params = useParams({ strict: false }) as { uuid?: string }
   const uuid = params.uuid ?? ""
   const queryClient = useQueryClient()
+  const [tab, setTab] = useState<"market" | "installed">("installed")
   const [input, setInput] = useState("")
   const [query, setQuery] = useState("")
+  const [compatibility, setCompatibility] =
+    useState<CompatibilityFilter>("compatible")
+  const [marketPage, setMarketPage] = useState(1)
+  const [marketPageSize, setMarketPageSize] = useState(24)
+  const [installedPage, setInstalledPage] = useState(1)
+  const [installedPageSize, setInstalledPageSize] = useState(20)
   const [removing, setRemoving] = useState<PluginInstall | null>(null)
   const [installing, setInstalling] = useState<PluginCatalogItem | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const installed = useQuery({
-    queryKey: ["server", uuid, "plugins"],
-    queryFn: () => pluginsApi.installed(uuid),
+    queryKey: ["server", uuid, "plugins", installedPage, installedPageSize],
+    queryFn: () =>
+      pluginsApi.installed(uuid, {
+        limit: installedPageSize,
+        offset: (installedPage - 1) * installedPageSize,
+      }),
     enabled: Boolean(uuid),
+    placeholderData: keepPreviousData,
   })
 
   const updates = useQuery({
@@ -67,10 +181,47 @@ export function ServerPluginsPage() {
   })
 
   const catalog = useQuery({
-    queryKey: ["server", uuid, "plugin-catalog", query],
-    queryFn: () => pluginsApi.catalog(uuid, { q: query || undefined }),
+    queryKey: [
+      "server",
+      uuid,
+      "plugin-catalog",
+      query,
+      compatibility,
+      marketPage,
+      marketPageSize,
+    ],
+    queryFn: () =>
+      pluginsApi.catalog(uuid, {
+        q: query || undefined,
+        compatibility: compatibility === "all" ? undefined : compatibility,
+        limit: marketPageSize,
+        offset: (marketPage - 1) * marketPageSize,
+      }),
     enabled: Boolean(uuid),
+    placeholderData: keepPreviousData,
   })
+
+  const rows = installed.data?.results ?? []
+  const items = catalog.data?.results ?? []
+  const installedTotal = installed.data?.count ?? rows.length
+  const marketTotal = catalog.data?.count ?? items.length
+  const installedPages = Math.max(
+    1,
+    Math.ceil(installedTotal / installedPageSize)
+  )
+  const marketPages = Math.max(1, Math.ceil(marketTotal / marketPageSize))
+
+  useEffect(() => {
+    if (installedPage > installedPages) {
+      setInstalledPage(installedPages)
+    }
+  }, [installedPage, installedPages])
+
+  useEffect(() => {
+    if (marketPage > marketPages) {
+      setMarketPage(marketPages)
+    }
+  }, [marketPage, marketPages])
 
   const invalidate = () => {
     void queryClient.invalidateQueries({
@@ -85,7 +236,10 @@ export function ServerPluginsPage() {
     setError(cause instanceof Error ? cause.message : t("error.generic"))
 
   const install = useMutation({
-    mutationFn: (item: PluginCatalogItem) => pluginsApi.install(uuid, item),
+    mutationFn: (item: PluginCatalogItem) =>
+      pluginsApi.install(uuid, item, {
+        force: item.compatibility === "incompatible",
+      }),
     onSuccess: () => {
       setInstalling(null)
       setError(null)
@@ -126,8 +280,39 @@ export function ServerPluginsPage() {
       entry.latestVersion,
     ])
   )
-  const rows = installed.data?.results ?? []
-  const items = catalog.data?.results ?? []
+
+  const totals = catalog.data?.totals
+  const withCount = (label: string, count?: number) =>
+    count && count > 0 ? `${label} (${count})` : label
+  const compatibilityItems = [
+    { value: "all", label: t("server.plugins.compatibilityAll") },
+    {
+      value: "compatible",
+      label: withCount(
+        t("server.plugins.compatibilityCompatible"),
+        totals?.compatible
+      ),
+    },
+    {
+      value: "incompatible",
+      label: withCount(
+        t("server.plugins.compatibilityIncompatible"),
+        totals?.incompatible
+      ),
+    },
+    {
+      value: "unknown",
+      label: withCount(
+        t("server.plugins.compatibilityUnknown"),
+        totals?.unknown
+      ),
+    },
+  ]
+
+  const refreshing =
+    tab === "market"
+      ? catalog.isFetching
+      : installed.isFetching || updates.isFetching
 
   return (
     <div className="flex flex-col gap-4">
@@ -143,10 +328,17 @@ export function ServerPluginsPage() {
         <Button
           variant="outline"
           size="sm"
-          disabled={installed.isFetching}
-          onClick={() => void installed.refetch()}
+          disabled={refreshing}
+          onClick={() => {
+            if (tab === "market") {
+              void catalog.refetch()
+            } else {
+              void installed.refetch()
+              void updates.refetch()
+            }
+          }}
         >
-          {installed.isFetching ? <Spinner /> : <RefreshCwIcon />}
+          {refreshing ? <Spinner /> : <RefreshCwIcon />}
           {t("common.refresh")}
         </Button>
       </div>
@@ -157,186 +349,308 @@ export function ServerPluginsPage() {
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("server.plugins.installed")}</CardTitle>
-          <CardDescription>
-            {t("server.plugins.installedHint")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {installed.isLoading ? (
-            <LoadingState />
-          ) : installed.isError ? (
-            <ErrorState
-              message={
-                installed.error instanceof Error
-                  ? installed.error.message
-                  : undefined
-              }
-              onRetry={() => void installed.refetch()}
-            />
-          ) : rows.length === 0 ? (
-            <EmptyState title={t("server.plugins.emptyInstalled")} />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("server.plugins.name")}</TableHead>
-                  <TableHead className="w-32">
-                    {t("server.plugins.version")}
-                  </TableHead>
-                  <TableHead className="w-28">
-                    {t("server.plugins.status")}
-                  </TableHead>
-                  <TableHead className="w-32" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((plugin) => {
-                  const name =
-                    plugin.pluginName ?? plugin.name ?? plugin.slug ?? "—"
-                  const version =
-                    plugin.installedVersion ?? plugin.version ?? "—"
-                  const next = latest.get(plugin.id)
-                  return (
-                    <TableRow key={plugin.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <PuzzleIcon className="size-4 shrink-0 text-muted-foreground" />
-                          <span className="truncate">{name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {version}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">
-                          {plugin.status ?? "installed"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center justify-end gap-1">
-                          {next && (
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("server.plugins.update")}
-                              disabled={update.isPending}
-                              onClick={() => update.mutate(plugin)}
-                            >
-                              <ArrowUpCircleIcon />
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t("server.plugins.remove")}
-                            onClick={() => setRemoving(plugin)}
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          setTab(value === "installed" ? "installed" : "market")
+        }
+      >
+        <TabsList variant="line">
+          <TabsTrigger value="market">
+            <PuzzleIcon />
+            {t("server.plugins.catalog")}
+            {marketTotal > 0 && (
+              <span className="rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground tabular-nums">
+                {marketTotal}
+              </span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="installed">
+            <PackageIcon />
+            {t("server.plugins.installed")}
+            {installedTotal > 0 && (
+              <span className="rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground tabular-nums">
+                {installedTotal}
+              </span>
+            )}
+          </TabsTrigger>
+        </TabsList>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("server.plugins.catalog")}</CardTitle>
-          <CardDescription>
-            {t("server.plugins.catalogHint")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <form
-            className="flex max-w-md items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              setQuery(input.trim())
-            }}
-          >
-            <Input
-              value={input}
-              placeholder={t("server.plugins.searchPlaceholder")}
-              onChange={(event) => setInput(event.target.value)}
-            />
-            <Button type="submit" size="sm">
-              <SearchIcon />
-              {t("common.search")}
-            </Button>
-          </form>
-
-          {catalog.isLoading ? (
-            <LoadingState />
-          ) : catalog.isError ? (
-            <ErrorState
-              message={
-                catalog.error instanceof Error
-                  ? catalog.error.message
-                  : undefined
-              }
-              onRetry={() => void catalog.refetch()}
-            />
-          ) : items.length === 0 ? (
-            <EmptyState title={t("server.plugins.emptyCatalog")} />
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {items.map((item) => (
-                <div
-                  key={`${item.source}:${item.id}`}
-                  className="flex gap-3 rounded-lg border p-3"
+        <TabsContent value="market">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("server.plugins.catalog")}</CardTitle>
+              <CardDescription>
+                {t("server.plugins.catalogHint")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <form
+                  className="flex flex-1 items-center gap-2 sm:max-w-md"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    setQuery(input.trim())
+                    setMarketPage(1)
+                  }}
                 >
-                  <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
-                    {item.iconUrl ? (
-                      <img
-                        src={item.iconUrl}
-                        alt=""
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <PuzzleIcon className="size-5" />
-                    )}
+                  <Input
+                    value={input}
+                    placeholder={t("server.plugins.searchPlaceholder")}
+                    onChange={(event) => setInput(event.target.value)}
+                  />
+                  <Button type="submit" size="sm">
+                    <SearchIcon />
+                    {t("common.search")}
+                  </Button>
+                </form>
+                <Select
+                  value={compatibility}
+                  items={compatibilityItems}
+                  onValueChange={(value) => {
+                    setCompatibility((value ?? "all") as CompatibilityFilter)
+                    setMarketPage(1)
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="sm:ml-auto sm:w-44"
+                    aria-label={t("server.plugins.compatibility")}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {compatibilityItems.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {catalog.isLoading ? (
+                <LoadingState />
+              ) : catalog.isError ? (
+                <ErrorState
+                  message={
+                    catalog.error instanceof Error
+                      ? catalog.error.message
+                      : undefined
+                  }
+                  onRetry={() => void catalog.refetch()}
+                />
+              ) : items.length === 0 ? (
+                <EmptyState title={t("server.plugins.emptyCatalog")} />
+              ) : (
+                <div
+                  className={cn(
+                    "flex flex-col gap-4",
+                    catalog.isPlaceholderData && "opacity-60"
+                  )}
+                  aria-busy={catalog.isFetching}
+                >
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {items.map((item) => {
+                      const compatibilityLabel = item.compatibility
+                        ? COMPATIBILITY_LABEL[
+                            item.compatibility as keyof typeof COMPATIBILITY_LABEL
+                          ]
+                        : undefined
+                      return (
+                        <div
+                          key={`${item.source}:${item.id}`}
+                          className="flex gap-3 rounded-lg border p-3"
+                        >
+                          <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                            {item.iconUrl ? (
+                              <img
+                                src={item.iconUrl}
+                                alt=""
+                                className="size-full object-cover"
+                              />
+                            ) : (
+                              <PuzzleIcon className="size-5" />
+                            )}
+                          </div>
+                          <div className="flex min-w-0 flex-1 flex-col gap-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate font-medium">
+                                {item.name ?? item.nameZh ?? item.slug}
+                              </span>
+                              <Badge variant="outline">{item.source}</Badge>
+                              {compatibilityLabel && (
+                                <Badge
+                                  variant={
+                                    item.compatibility === "incompatible"
+                                      ? "destructive"
+                                      : item.compatibility === "compatible"
+                                        ? "secondary"
+                                        : "outline"
+                                  }
+                                >
+                                  {t(compatibilityLabel)}
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="line-clamp-2 text-xs text-muted-foreground">
+                              {item.description ?? item.descriptionZh ?? ""}
+                            </p>
+                            <div className="flex items-center gap-2">
+                              {item.version && (
+                                <span className="font-mono text-xs text-muted-foreground">
+                                  {item.version}
+                                </span>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="ml-auto"
+                                onClick={() => setInstalling(item)}
+                              >
+                                <DownloadIcon />
+                                {t("server.plugins.install")}
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-medium">
-                        {item.name ?? item.nameZh ?? item.slug}
-                      </span>
-                      <Badge variant="outline">{item.source}</Badge>
-                    </div>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">
-                      {item.description ?? item.descriptionZh ?? ""}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      {item.version && (
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {item.version}
-                        </span>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="ml-auto"
-                        onClick={() => setInstalling(item)}
-                      >
-                        <DownloadIcon />
-                        {t("server.plugins.install")}
-                      </Button>
-                    </div>
-                  </div>
+                  {marketTotal > 0 && (
+                    <PaginationBar
+                      page={marketPage}
+                      pageSize={marketPageSize}
+                      total={marketTotal}
+                      pageSizes={MARKET_PAGE_SIZES}
+                      loading={catalog.isFetching}
+                      onPageChange={setMarketPage}
+                      onPageSizeChange={(size) => {
+                        setMarketPageSize(size)
+                        setMarketPage(1)
+                      }}
+                    />
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="installed">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("server.plugins.installed")}</CardTitle>
+              <CardDescription>
+                {t("server.plugins.installedHint")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {installed.isLoading ? (
+                <LoadingState />
+              ) : installed.isError ? (
+                <ErrorState
+                  message={
+                    installed.error instanceof Error
+                      ? installed.error.message
+                      : undefined
+                  }
+                  onRetry={() => void installed.refetch()}
+                />
+              ) : rows.length === 0 ? (
+                <EmptyState title={t("server.plugins.emptyInstalled")} />
+              ) : (
+                <div
+                  className={cn(
+                    "flex flex-col gap-3",
+                    installed.isPlaceholderData && "opacity-60"
+                  )}
+                  aria-busy={installed.isFetching}
+                >
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t("server.plugins.name")}</TableHead>
+                        <TableHead className="w-32">
+                          {t("server.plugins.version")}
+                        </TableHead>
+                        <TableHead className="w-28">
+                          {t("server.plugins.status")}
+                        </TableHead>
+                        <TableHead className="w-32" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rows.map((plugin) => {
+                        const name =
+                          plugin.pluginName ?? plugin.name ?? plugin.slug ?? "—"
+                        const version =
+                          plugin.installedVersion ?? plugin.version ?? "—"
+                        const next = latest.get(plugin.id)
+                        return (
+                          <TableRow key={plugin.id}>
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                <PuzzleIcon className="size-4 shrink-0 text-muted-foreground" />
+                                <span className="truncate">{name}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {version}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">
+                                {plugin.status ?? "installed"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center justify-end gap-1">
+                                {next && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={t("server.plugins.update")}
+                                    disabled={update.isPending}
+                                    onClick={() => update.mutate(plugin)}
+                                  >
+                                    <ArrowUpCircleIcon />
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("server.plugins.remove")}
+                                  onClick={() => setRemoving(plugin)}
+                                >
+                                  <Trash2Icon />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                  {installedTotal > 0 && (
+                    <PaginationBar
+                      page={installedPage}
+                      pageSize={installedPageSize}
+                      total={installedTotal}
+                      pageSizes={INSTALLED_PAGE_SIZES}
+                      loading={installed.isFetching}
+                      onPageChange={setInstalledPage}
+                      onPageSizeChange={(size) => {
+                        setInstalledPageSize(size)
+                        setInstalledPage(1)
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog
         open={installing !== null}
@@ -355,16 +669,30 @@ export function ServerPluginsPage() {
               })}
             </DialogDescription>
           </DialogHeader>
+          {installing?.compatibility === "incompatible" && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                {t("server.plugins.forceInstallWarning")}
+              </AlertDescription>
+            </Alert>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setInstalling(null)}>
               {t("common.cancel")}
             </Button>
             <Button
+              variant={
+                installing?.compatibility === "incompatible"
+                  ? "destructive"
+                  : "default"
+              }
               disabled={install.isPending}
               onClick={() => installing && install.mutate(installing)}
             >
               {install.isPending && <Spinner />}
-              {t("server.plugins.install")}
+              {installing?.compatibility === "incompatible"
+                ? t("server.plugins.forceInstall")
+                : t("server.plugins.install")}
             </Button>
           </DialogFooter>
         </DialogContent>
