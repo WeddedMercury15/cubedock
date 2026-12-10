@@ -21,6 +21,25 @@ import type {
   VariablesResponse,
 } from "./types"
 
+export type CreateAssistantResponse = {
+  message?: string
+  questions?: Array<
+    | string
+    | {
+        id?: string
+        text?: string
+        options?: Array<string | { label?: string; value?: string }>
+      }
+  >
+  draftPatch?: Record<string, unknown>
+  auditId?: number
+  async?: boolean
+  taskId?: string
+  status?: string
+  progress?: string
+  routeToCheckout?: { orderId?: string }
+}
+
 export const serversApi = {
   list: (query?: { query?: string; status?: string }) =>
     api.get<ServerListResponse>("/api/client/servers/", { query }),
@@ -50,6 +69,23 @@ export const serversApi = {
     }>("/api/client/servers/preflight/", payload),
   template: (id: string) =>
     api.get<ClientTemplate>(`/api/client/templates/${encodeURIComponent(id)}/`),
+  createAssistantChat: (payload: {
+    message: string
+    draft: Record<string, unknown>
+    history: Array<{ role: string; text: string }>
+    locale: string
+    questionAnswers?: Array<{ id?: string; answer?: string }>
+  }) =>
+    api.post<CreateAssistantResponse>(
+      "/api/client/create-assistant/chat/",
+      payload,
+      { signal: AbortSignal.timeout(30_000) }
+    ),
+  createAssistantTask: (id: string) =>
+    api.get<CreateAssistantResponse>(
+      `/api/client/create-assistant/tasks/${encodeURIComponent(id)}/`,
+      { signal: AbortSignal.timeout(15_000) }
+    ),
   order: (orderId: string) =>
     api.get<ServerOrder>(
       `/api/client/server-orders/${encodeURIComponent(orderId)}/`
@@ -203,6 +239,14 @@ export const serversApi = {
       {},
       { signal: AbortSignal.timeout(45_000) }
     ),
+  shareLink: (uuid: string) =>
+    api.get<{
+      token?: string
+      shareToken?: string
+      url?: string
+      expiresAt?: string
+      lineCount?: number
+    }>(`/api/client/servers/${encodeURIComponent(uuid)}/share-link/`),
   addAllocation: (uuid: string, body: { purpose?: string } = {}) =>
     api.post<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/network/`,

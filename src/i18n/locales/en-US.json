@@ -365,7 +365,16 @@
     "submitting": "Creating…",
     "selectPlaceholder": "Select",
     "noPlans": "No plans available",
-    "success": "Server created"
+    "success": "Server created",
+    "aiTitle": "AI setup assistant",
+    "aiDescription": "Describe the game, player count, and requirements; the assistant picks a template and plan.",
+    "aiOpen": "Open assistant",
+    "aiEmpty": "e.g. A Minecraft survival server for about 10 players with a few plugins.",
+    "aiThinking": "Preparing configuration…",
+    "aiPlayerCount": "Players",
+    "aiPlaceholder": "Describe what you need…",
+    "aiSend": "Send",
+    "aiTimeout": "The assistant timed out; please try again"
   },
   "account": {
     "title": "Account",
@@ -1181,7 +1190,10 @@
       "copied": "Console logs copied",
       "copyFailed": "Copy failed; select the text manually",
       "downloaded": "Log download started",
-      "noLogs": "No console output to export yet"
+      "noLogs": "No console output to export yet",
+      "share": "Share",
+      "shareCopied": "Share link copied",
+      "shareFailed": "Failed to create share link"
     },
     "files": {
       "title": "Files",

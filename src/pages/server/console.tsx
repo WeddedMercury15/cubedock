@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useMutation } from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
 import { FitAddon } from "@xterm/addon-fit"
 import { Terminal } from "@xterm/xterm"
@@ -6,6 +7,7 @@ import {
   ArrowDownToLineIcon,
   CopyIcon,
   RotateCwIcon,
+  Share2Icon,
   Trash2Icon,
 } from "lucide-react"
 
@@ -449,6 +451,33 @@ export function ServerConsolePage() {
     setToolbarNotice("")
   }
 
+  const share = useMutation({
+    mutationFn: () => serversApi.shareLink(uuid),
+    onSuccess: async (data) => {
+      const token =
+        data.token ||
+        data.shareToken ||
+        (data.url
+          ? new URL(data.url).pathname.split("/").filter(Boolean).pop()
+          : "")
+      if (!token) {
+        setToolbarNotice(t("server.console.shareFailed"))
+        return
+      }
+      const link = `${window.location.origin}/console-share/${token}`
+      try {
+        await navigator.clipboard.writeText(link)
+        setToolbarNotice(t("server.console.shareCopied"))
+      } catch {
+        setToolbarNotice(link)
+      }
+    },
+    onError: (cause) =>
+      setToolbarNotice(
+        cause instanceof Error ? cause.message : t("server.console.shareFailed")
+      ),
+  })
+
   function toggleAutoScroll() {
     const next = !autoScroll
     setAutoScroll(next)
@@ -476,6 +505,15 @@ export function ServerConsolePage() {
           <Button variant="outline" size="sm" onClick={downloadLogs}>
             <ArrowDownToLineIcon />
             {t("server.console.downloadLogs")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={share.isPending}
+            onClick={() => share.mutate()}
+          >
+            {share.isPending ? <Spinner /> : <Share2Icon />}
+            {t("server.console.share")}
           </Button>
           <Button variant="outline" size="sm" onClick={clearLogs}>
             <Trash2Icon />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
+import { BotIcon, SendIcon } from "lucide-react"
 
 import { ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -48,6 +49,12 @@ export function CreateServerPage() {
   const [name, setName] = useState("")
   const [variables, setVariables] = useState<Record<string, string>>({})
   const [error, setError] = useState("")
+  const [playerCount, setPlayerCount] = useState("")
+  const [aiOpen, setAiOpen] = useState(false)
+  const [aiInput, setAiInput] = useState("")
+  const [aiMessages, setAiMessages] = useState<
+    Array<{ role: "user" | "assistant" | "system"; text: string }>
+  >([])
 
   const templateDetail = useQuery({
     queryKey: ["server-template", templateId],
@@ -189,6 +196,123 @@ export function CreateServerPage() {
     },
   })
 
+  function applyDraftPatch(patch?: Record<string, unknown>) {
+    if (!patch) {
+      return
+    }
+    if (typeof patch.gameSlug === "string") {
+      setGameSlug(patch.gameSlug)
+    }
+    if (typeof patch.templateId === "string") {
+      setTemplateId(patch.templateId)
+    }
+    if (patch.planId !== undefined) {
+      const matched = plans.find(
+        (plan) => String(plan.id) === String(patch.planId)
+      )
+      if (matched) {
+        setPlanSlug(matched.slug)
+      }
+    }
+    if (typeof patch.name === "string") {
+      setName(patch.name)
+    }
+    if (patch.playerCount !== undefined) {
+      const count = Number(patch.playerCount)
+      if (Number.isFinite(count) && count > 0) {
+        setPlayerCount(String(count))
+      }
+    }
+    if (patch.variables && typeof patch.variables === "object") {
+      const entries = Object.entries(
+        patch.variables as Record<string, unknown>
+      ).map(([key, value]) => [key, String(value ?? "")])
+      setVariables((current) => ({
+        ...current,
+        ...Object.fromEntries(entries),
+      }))
+    }
+  }
+
+  const assistant = useMutation({
+    mutationFn: async (message: string) => {
+      const draft = {
+        gameSlug,
+        templateId,
+        planId: selectedPlan?.id,
+        name: name.trim() || undefined,
+        memoryMb: selectedPlan?.memoryMb,
+        diskMb: selectedPlan?.diskMb,
+        cpuPercent: selectedPlan?.cpuPercent,
+        playerCount: Number(playerCount) || undefined,
+        variables,
+      }
+      let result = await serversApi.createAssistantChat({
+        message,
+        draft,
+        history: aiMessages.map((item) => ({
+          role: item.role,
+          text: item.text,
+        })),
+        locale: document.documentElement.lang || "zh-CN",
+      })
+      if (result.async && result.taskId) {
+        const taskId = result.taskId
+        const deadline = Date.now() + 120_000
+        while (Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 2500))
+          const task = await serversApi.createAssistantTask(taskId)
+          if (
+            task.message ||
+            task.draftPatch ||
+            task.questions?.length ||
+            task.routeToCheckout
+          ) {
+            result = { ...task, async: false }
+            break
+          }
+        }
+        if (result.async) {
+          throw new Error(t("create.aiTimeout"))
+        }
+      }
+      return result
+    },
+    onMutate: (message) => {
+      setAiMessages((current) => [...current, { role: "user", text: message }])
+      setAiInput("")
+    },
+    onSuccess: async (result) => {
+      applyDraftPatch(result.draftPatch)
+      const questions = (result.questions ?? [])
+        .map((question) =>
+          typeof question === "string" ? question : question.text
+        )
+        .filter(Boolean)
+        .join("\n")
+      const text = [result.message, questions].filter(Boolean).join("\n")
+      if (text) {
+        setAiMessages((current) => [...current, { role: "assistant", text }])
+      }
+      if (result.routeToCheckout?.orderId) {
+        const orderId = result.routeToCheckout.orderId
+        await navigate({
+          to: "/checkout/$orderId",
+          params: { orderId },
+        })
+      }
+    },
+    onError: (cause) => {
+      setAiMessages((current) => [
+        ...current,
+        {
+          role: "system",
+          text: cause instanceof Error ? cause.message : t("error.generic"),
+        },
+      ])
+    },
+  })
+
   if (catalog.isLoading) {
     return <LoadingState />
   }
@@ -210,6 +334,89 @@ export function CreateServerPage() {
           {t("create.description")}
         </p>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <CardTitle className="flex items-center gap-2">
+              <BotIcon className="size-4" />
+              {t("create.aiTitle")}
+            </CardTitle>
+            <CardDescription>{t("create.aiDescription")}</CardDescription>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setAiOpen((value) => !value)}
+          >
+            {aiOpen ? t("common.cancel") : t("create.aiOpen")}
+          </Button>
+        </CardHeader>
+        {aiOpen && (
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex max-h-64 flex-col gap-2 overflow-y-auto rounded-lg border p-3">
+              {aiMessages.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("create.aiEmpty")}
+                </p>
+              ) : (
+                aiMessages.map((item, index) => (
+                  <div
+                    key={index}
+                    className={
+                      item.role === "user"
+                        ? "ml-auto max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
+                        : item.role === "assistant"
+                          ? "mr-auto max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap"
+                          : "text-xs text-destructive"
+                    }
+                  >
+                    {item.text}
+                  </div>
+                ))
+              )}
+              {assistant.isPending && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Spinner />
+                  {t("create.aiThinking")}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex w-28 flex-col gap-1 text-xs text-muted-foreground">
+                {t("create.aiPlayerCount")}
+                <Input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={playerCount}
+                  placeholder="10"
+                  onChange={(event) => setPlayerCount(event.target.value)}
+                />
+              </label>
+              <Input
+                className="min-w-48 flex-1"
+                value={aiInput}
+                placeholder={t("create.aiPlaceholder")}
+                onChange={(event) => setAiInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && aiInput.trim()) {
+                    assistant.mutate(aiInput.trim())
+                  }
+                }}
+              />
+              <Button
+                size="sm"
+                disabled={!aiInput.trim() || assistant.isPending}
+                onClick={() => assistant.mutate(aiInput.trim())}
+              >
+                {assistant.isPending ? <Spinner /> : <SendIcon />}
+                {t("create.aiSend")}
+              </Button>
+            </div>
+          </CardContent>
+        )}
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card>
