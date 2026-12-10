@@ -306,6 +306,8 @@ export function ServerPluginsPage() {
   const [installedPageSize, setInstalledPageSize] = useState(20)
   const [removing, setRemoving] = useState<PluginInstall | null>(null)
   const [installing, setInstalling] = useState<PluginCatalogItem | null>(null)
+  const [installOpen, setInstallOpen] = useState(false)
+  const [removeOpen, setRemoveOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [nameTranslations, setNameTranslations] = useState<
     Record<string, string>
@@ -389,7 +391,7 @@ export function ServerPluginsPage() {
         version: installing.version,
       })
     },
-    enabled: Boolean(uuid && installing?.slug),
+    enabled: Boolean(installOpen && uuid && installing?.slug),
     retry: false,
   })
 
@@ -577,7 +579,7 @@ export function ServerPluginsPage() {
         force: item.compatibility === "incompatible",
       }),
     onSuccess: () => {
-      setInstalling(null)
+      setInstallOpen(false)
       setError(null)
       invalidate()
     },
@@ -587,7 +589,7 @@ export function ServerPluginsPage() {
   const remove = useMutation({
     mutationFn: (id: string) => pluginsApi.remove(uuid, id),
     onSuccess: () => {
-      setRemoving(null)
+      setRemoveOpen(false)
       setError(null)
       invalidate()
     },
@@ -1032,7 +1034,10 @@ export function ServerPluginsPage() {
                               size="sm"
                               variant="outline"
                               className="ml-auto shrink-0"
-                              onClick={() => setInstalling(item)}
+                              onClick={() => {
+                                setInstalling(item)
+                                setInstallOpen(true)
+                              }}
                             >
                               <DownloadIcon />
                               {t("server.plugins.install")}
@@ -1236,7 +1241,10 @@ export function ServerPluginsPage() {
                                   variant="ghost"
                                   size="icon-sm"
                                   aria-label={t("server.plugins.remove")}
-                                  onClick={() => setRemoving(plugin)}
+                                  onClick={() => {
+                                    setRemoving(plugin)
+                                    setRemoveOpen(true)
+                                  }}
                                 >
                                   <Trash2Icon />
                                 </Button>
@@ -1268,10 +1276,7 @@ export function ServerPluginsPage() {
         </TabsContent>
       </Tabs>
 
-      <Dialog
-        open={installing !== null}
-        onOpenChange={(open) => !open && setInstalling(null)}
-      >
+      <Dialog open={installOpen} onOpenChange={setInstallOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <div className="flex items-start gap-3">
@@ -1437,7 +1442,7 @@ export function ServerPluginsPage() {
             <Button
               variant="ghost"
               className="w-full"
-              onClick={() => setInstalling(null)}
+              onClick={() => setInstallOpen(false)}
             >
               {t("common.cancel")}
             </Button>
@@ -1445,10 +1450,7 @@ export function ServerPluginsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={removing !== null}
-        onOpenChange={(open) => !open && setRemoving(null)}
-      >
+      <Dialog open={removeOpen} onOpenChange={setRemoveOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("server.plugins.removeTitle")}</DialogTitle>
@@ -1463,7 +1465,7 @@ export function ServerPluginsPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRemoving(null)}>
+            <Button variant="outline" onClick={() => setRemoveOpen(false)}>
               {t("common.cancel")}
             </Button>
             <Button
