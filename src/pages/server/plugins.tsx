@@ -57,9 +57,14 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useI18n } from "@/i18n"
+import { useI18n, type MessageKey } from "@/i18n"
 import { pluginsApi } from "@/lib/api/plugins"
-import type { PluginCatalogItem, PluginInstall } from "@/lib/api/types"
+import type {
+  PluginCatalogItem,
+  PluginInstall,
+  PluginManifestItem,
+} from "@/lib/api/types"
+import { formatDateTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 type CompatibilityFilter = "all" | "compatible" | "incompatible" | "unknown"
@@ -70,6 +75,27 @@ const COMPATIBILITY_LABEL = {
   unknown: "server.plugins.compatibilityUnknown",
 } as const
 
+const INSTALL_STATUS_LABEL: Record<string, MessageKey> = {
+  queued: "server.plugins.installStatus.queued",
+  installing: "server.plugins.installStatus.installing",
+  installed: "server.plugins.installStatus.installed",
+  failed: "server.plugins.installStatus.failed",
+  removing: "server.plugins.installStatus.removing",
+  removed: "server.plugins.installStatus.removed",
+}
+
+function installStatusVariant(
+  status?: string
+): "secondary" | "outline" | "destructive" {
+  if (status === "failed" || status === "removed") {
+    return "destructive"
+  }
+  if (status === "installed") {
+    return "secondary"
+  }
+  return "outline"
+}
+
 const MARKET_PAGE_SIZES = [12, 24, 48]
 const INSTALLED_PAGE_SIZES = [10, 20, 50]
 
@@ -79,6 +105,33 @@ function containsChinese(value: string) {
 
 function pluginKey(item: PluginCatalogItem) {
   return `${item.source}:${item.slug}`
+}
+
+function installKey(item: { id?: string; source?: string; slug?: string }) {
+  return item.source && item.slug
+    ? `${item.source}:${item.slug}`
+    : (item.id ?? "")
+}
+
+function manifestToInstall(item: PluginManifestItem): PluginInstall {
+  return {
+    id: item.id ?? installKey(item),
+    pluginName: item.name || item.slug,
+    slug: item.slug,
+    source: item.source,
+    version: item.version,
+    requestedVersion: item.version,
+    installedVersion: item.version,
+    status: "installed",
+    iconUrl: item.iconUrl,
+    itemType: item.itemType,
+    gameTypeSlug: item.gameTypeSlug,
+    projectUrl: item.projectUrl,
+    pluginProjectUrl: item.projectUrl,
+    createdAt: item.installedAt,
+    updatedAt: item.updatedAt,
+    completedAt: item.installedAt ?? null,
+  }
 }
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -221,14 +274,16 @@ export function ServerPluginsPage() {
   >({})
 
   const installed = useQuery({
-    queryKey: ["server", uuid, "plugins", installedPage, installedPageSize],
-    queryFn: () =>
-      pluginsApi.installed(uuid, {
-        limit: installedPageSize,
-        offset: (installedPage - 1) * installedPageSize,
-      }),
+    queryKey: ["server", uuid, "plugins", "installs"],
+    queryFn: () => pluginsApi.installed(uuid, { limit: 50 }),
     enabled: Boolean(uuid),
-    placeholderData: keepPreviousData,
+  })
+
+  const manifest = useQuery({
+    queryKey: ["server", uuid, "plugin-manifest"],
+    queryFn: () => pluginsApi.manifest(uuid),
+    enabled: Boolean(uuid),
+    retry: false,
   })
 
   const updates = useQuery({
@@ -264,9 +319,38 @@ export function ServerPluginsPage() {
     placeholderData: keepPreviousData,
   })
 
-  const rows = installed.data?.results ?? []
+  const installRows = installed.data?.results ?? []
+  const manifestRows = manifest.data?.plugins ?? []
+  const seenInstalls = new Set<string>()
+  for (const row of installRows) {
+    if (row.id) {
+      seenInstalls.add(row.id)
+    }
+    const key = installKey(row)
+    if (key) {
+      seenInstalls.add(key)
+    }
+  }
+  const rows = [
+    ...installRows,
+    ...manifestRows
+      .filter((entry) => {
+        if (entry.id && seenInstalls.has(entry.id)) {
+          return false
+        }
+        const key = installKey(entry)
+        return !key || !seenInstalls.has(key)
+      })
+      .map(manifestToInstall),
+  ]
   const items = catalog.data?.results ?? []
-  const installedTotal = installed.data?.count ?? rows.length
+  const installedTotal = rows.length
+  const installedRows = rows.slice(
+    (installedPage - 1) * installedPageSize,
+    installedPage * installedPageSize
+  )
+  const installedLoading =
+    installed.isLoading || (manifest.isLoading && installRows.length === 0)
   const marketTotal = catalog.data?.count ?? items.length
   const installedPages = Math.max(
     1,
@@ -403,6 +487,9 @@ export function ServerPluginsPage() {
       queryKey: ["server", uuid, "plugins"],
     })
     void queryClient.invalidateQueries({
+      queryKey: ["server", uuid, "plugin-manifest"],
+    })
+    void queryClient.invalidateQueries({
       queryKey: ["server", uuid, "plugin-updates"],
     })
   }
@@ -530,7 +617,7 @@ export function ServerPluginsPage() {
   const refreshing =
     tab === "market"
       ? catalog.isFetching
-      : installed.isFetching || updates.isFetching
+      : installed.isFetching || manifest.isFetching || updates.isFetching
 
   return (
     <div className="flex flex-col gap-4">
@@ -552,6 +639,7 @@ export function ServerPluginsPage() {
               void catalog.refetch()
             } else {
               void installed.refetch()
+              void manifest.refetch()
               void updates.refetch()
             }
           }}
@@ -857,8 +945,15 @@ export function ServerPluginsPage() {
                 {t("server.plugins.installedHint")}
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              {installed.isLoading ? (
+            <CardContent className="flex flex-col gap-3">
+              {manifest.isError && (
+                <Alert>
+                  <AlertDescription>
+                    {t("server.plugins.manifestUnavailable")}
+                  </AlertDescription>
+                </Alert>
+              )}
+              {installedLoading ? (
                 <LoadingState />
               ) : installed.isError ? (
                 <ErrorState
@@ -883,41 +978,125 @@ export function ServerPluginsPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>{t("server.plugins.name")}</TableHead>
-                        <TableHead className="w-32">
-                          {t("server.plugins.version")}
+                        <TableHead className="w-28">
+                          {t("server.plugins.requestedVersion")}
+                        </TableHead>
+                        <TableHead className="w-44">
+                          {t("server.plugins.installedVersion")}
                         </TableHead>
                         <TableHead className="w-28">
                           {t("server.plugins.status")}
                         </TableHead>
-                        <TableHead className="w-32" />
+                        <TableHead className="hidden w-32 lg:table-cell">
+                          {t("server.plugins.requestedBy")}
+                        </TableHead>
+                        <TableHead className="hidden w-44 xl:table-cell">
+                          {t("server.plugins.createdAt")}
+                        </TableHead>
+                        <TableHead className="w-24" />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {rows.map((plugin) => {
+                      {installedRows.map((plugin) => {
                         const name =
                           plugin.pluginName ?? plugin.name ?? plugin.slug ?? "—"
-                        const version =
-                          plugin.installedVersion ?? plugin.version ?? "—"
+                        const requestedVersion =
+                          plugin.requestedVersion ?? plugin.version ?? "—"
+                        const installedVersion = plugin.installedVersion ?? "—"
+                        const status = plugin.status || "installed"
+                        const statusKey = INSTALL_STATUS_LABEL[status]
+                        const statusLabel = statusKey ? t(statusKey) : status
                         const next = latest.get(plugin.id)
                         return (
                           <TableRow key={plugin.id}>
                             <TableCell>
-                              <div className="flex items-center gap-2">
-                                <PuzzleIcon className="size-4 shrink-0 text-muted-foreground" />
-                                <span className="truncate">{name}</span>
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
+                                  {plugin.iconUrl ? (
+                                    <img
+                                      src={plugin.iconUrl}
+                                      alt=""
+                                      className="size-full object-cover"
+                                    />
+                                  ) : (
+                                    <PuzzleIcon className="size-4 text-muted-foreground" />
+                                  )}
+                                </div>
+                                <div className="flex min-w-0 flex-col">
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <span className="truncate font-medium">
+                                      {name}
+                                    </span>
+                                    {plugin.dependencyOf && (
+                                      <Badge
+                                        variant="outline"
+                                        className="shrink-0"
+                                        title={plugin.dependencyRootName}
+                                      >
+                                        {t("server.plugins.dependency")}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  {status === "failed" && plugin.message ? (
+                                    <span className="line-clamp-1 text-xs text-destructive">
+                                      {plugin.message}
+                                    </span>
+                                  ) : (
+                                    <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                                      {plugin.source && (
+                                        <PluginSourceIcon
+                                          source={plugin.source}
+                                          className="size-3"
+                                        />
+                                      )}
+                                      <span className="truncate">
+                                        {plugin.source
+                                          ? `${sourceLabel(plugin.source)}${
+                                              plugin.slug
+                                                ? ` · ${plugin.slug}`
+                                                : ""
+                                            }`
+                                          : (plugin.slug ?? "")}
+                                      </span>
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </TableCell>
                             <TableCell className="font-mono text-xs">
-                              {version}
+                              {requestedVersion}
                             </TableCell>
                             <TableCell>
-                              <Badge variant="secondary">
-                                {plugin.status ?? "installed"}
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono text-xs">
+                                  {installedVersion}
+                                </span>
+                                {next && status === "installed" && (
+                                  <Badge
+                                    variant="outline"
+                                    className="border-amber-500/40 text-amber-600 dark:text-amber-400"
+                                  >
+                                    {t("server.plugins.updateAvailable", {
+                                      version: next,
+                                    })}
+                                  </Badge>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={installStatusVariant(status)}>
+                                {statusLabel}
                               </Badge>
+                            </TableCell>
+                            <TableCell className="hidden text-sm lg:table-cell">
+                              {plugin.requestedByUsername ?? "—"}
+                            </TableCell>
+                            <TableCell className="hidden text-xs text-muted-foreground xl:table-cell">
+                              {formatDateTime(plugin.createdAt)}
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center justify-end gap-1">
-                                {next && (
+                                {next && status === "installed" && (
                                   <Button
                                     variant="ghost"
                                     size="icon-sm"

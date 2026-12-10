@@ -401,9 +401,21 @@ export type PluginInstall = {
   slug?: string
   source?: string
   installedVersion?: string
+  requestedVersion?: string
   version?: string
   status?: string
   iconUrl?: string
+  message?: string
+  itemType?: string
+  gameTypeSlug?: string
+  projectUrl?: string
+  pluginProjectUrl?: string
+  requestedByUsername?: string
+  dependencyOf?: boolean
+  dependencyRootName?: string
+  createdAt?: string
+  updatedAt?: string
+  completedAt?: string | null
 }
 
 export type PluginInstallListResponse = {
@@ -411,6 +423,24 @@ export type PluginInstallListResponse = {
   count: number
   limit?: number
   offset?: number
+}
+
+export type PluginManifestItem = {
+  id?: string
+  name?: string
+  slug: string
+  source?: string
+  version?: string
+  projectUrl?: string
+  gameTypeSlug?: string
+  itemType?: string
+  iconUrl?: string
+  installedAt?: string
+  updatedAt?: string
+}
+
+export type PluginManifestResponse = {
+  plugins?: PluginManifestItem[]
 }
 
 export type PluginUpdatesResponse = {

@@ -1,8 +1,11 @@
-import { api } from "./client"
+import { agentToken } from "./agent"
+import { api, readLanguage } from "./client"
 import type {
   PluginCatalogItem,
   PluginCatalogResponse,
   PluginInstallListResponse,
+  PluginManifestItem,
+  PluginManifestResponse,
   PluginTranslationResponse,
   PluginUpdatesResponse,
 } from "./types"
@@ -17,6 +20,26 @@ export const pluginsApi = {
     api.get<PluginUpdatesResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/plugins/updates/`
     ),
+  manifest: async (uuid: string) => {
+    const token = await agentToken(uuid)
+    const response = await fetch(
+      `/server/${encodeURIComponent(uuid)}/api/plugins`,
+      {
+        headers: {
+          Accept: "application/json",
+          "Accept-Language": readLanguage(),
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    )
+    if (!response.ok) {
+      throw new Error(response.statusText || "Request failed")
+    }
+    const data = (await response.json()) as
+      PluginManifestResponse | PluginManifestItem[]
+    return Array.isArray(data) ? { plugins: data } : data
+  },
   catalog: (
     uuid: string,
     query: {
