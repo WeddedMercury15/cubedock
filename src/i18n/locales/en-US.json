@@ -1716,6 +1716,7 @@
       "emptyInstalled": "No plugins installed yet.",
       "name": "Name",
       "version": "Version",
+      "downloadsCount": "{count} downloads",
       "status": "Status",
       "update": "Update",
       "remove": "Remove",

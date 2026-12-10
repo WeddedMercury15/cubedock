@@ -1716,6 +1716,7 @@
       "emptyInstalled": "还没有安装插件。",
       "name": "名称",
       "version": "版本",
+      "downloadsCount": "{count} 次下载",
       "status": "状态",
       "update": "更新",
       "remove": "移除",

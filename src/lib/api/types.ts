@@ -369,6 +369,7 @@ export type PluginCatalogItem = {
   version?: string
   supportedVersions?: string[]
   compatibility?: string
+  downloads?: number
   projectUrl?: string
   itemType?: string
   gameTypeSlug?: string

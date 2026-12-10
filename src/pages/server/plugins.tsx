@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
+import { PluginSourceIcon } from "@/components/plugin-source-icon"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -100,6 +101,19 @@ const SOURCE_LABELS: Record<string, string> = {
 
 function sourceLabel(source: string) {
   return SOURCE_LABELS[source.toLowerCase()] ?? source
+}
+
+function formatDownloads(value?: number) {
+  if (!value) {
+    return ""
+  }
+  if (value >= 1_000_000) {
+    return `${(value / 1_000_000).toFixed(1)}M`
+  }
+  if (value >= 1_000) {
+    return `${(value / 1_000).toFixed(1)}K`
+  }
+  return String(value)
 }
 
 function PaginationBar({
@@ -607,6 +621,7 @@ export function ServerPluginsPage() {
                             item.compatibility as keyof typeof COMPATIBILITY_LABEL
                           ]
                         : undefined
+                      const downloads = formatDownloads(item.downloads)
                       return (
                         <div
                           key={`${item.source}:${item.id}`}
@@ -634,14 +649,15 @@ export function ServerPluginsPage() {
                                 </span>
                               )}
                             </div>
-                            <Badge variant="outline" className="shrink-0">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium">
+                              <PluginSourceIcon source={item.source} />
                               {sourceLabel(item.source)}
-                            </Badge>
+                            </span>
                           </div>
                           <p className="line-clamp-2 min-h-8 text-xs leading-4 text-muted-foreground">
                             {displayDescription(item)}
                           </p>
-                          <div className="mt-auto flex items-center gap-2 border-t pt-3">
+                          <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-3">
                             {compatibilityLabel && (
                               <Badge
                                 variant={
@@ -654,6 +670,17 @@ export function ServerPluginsPage() {
                               >
                                 {t(compatibilityLabel)}
                               </Badge>
+                            )}
+                            {downloads && (
+                              <span
+                                className="flex items-center gap-1 text-xs text-muted-foreground"
+                                title={t("server.plugins.downloadsCount", {
+                                  count: downloads,
+                                })}
+                              >
+                                <DownloadIcon className="size-3.5" />
+                                {downloads}
+                              </span>
                             )}
                             {item.version && (
                               <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">
