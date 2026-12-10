@@ -381,6 +381,12 @@ export type PluginCatalogResponse = {
   limit?: number
   offset?: number
   totals?: Record<string, number>
+  serverContext?: {
+    gameVersion?: string
+    gameType?: string
+    serverType?: string
+    availableSources?: string[]
+  }
 }
 
 export type PluginTranslationResponse = {

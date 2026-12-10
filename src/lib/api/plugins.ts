@@ -21,6 +21,9 @@ export const pluginsApi = {
     uuid: string,
     query: {
       q?: string
+      gameVersion?: string
+      type?: string
+      source?: string
       compatibility?: string
       limit?: number
       offset?: number
@@ -28,7 +31,18 @@ export const pluginsApi = {
   ) =>
     api.get<PluginCatalogResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/plugins/catalog/`,
-      { query: { limit: 24, offset: 0, ...query } }
+      {
+        query: {
+          q: query.q,
+          game_version: query.gameVersion,
+          mc_version: query.gameVersion,
+          type: query.type,
+          source: query.source,
+          compatibility: query.compatibility,
+          limit: query.limit ?? 24,
+          offset: query.offset ?? 0,
+        },
+      }
     ),
   translate: (
     items: { id: string; text: string }[],

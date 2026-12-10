@@ -14,6 +14,7 @@ import {
   PackageIcon,
   PuzzleIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
   SearchIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -201,6 +202,10 @@ export function ServerPluginsPage() {
   const [query, setQuery] = useState("")
   const [compatibility, setCompatibility] =
     useState<CompatibilityFilter>("compatible")
+  const [source, setSource] = useState("all")
+  const [itemType, setItemType] = useState("all")
+  const [versionInput, setVersionInput] = useState("")
+  const [versionFilter, setVersionFilter] = useState("")
   const [marketPage, setMarketPage] = useState(1)
   const [marketPageSize, setMarketPageSize] = useState(24)
   const [installedPage, setInstalledPage] = useState(1)
@@ -239,6 +244,9 @@ export function ServerPluginsPage() {
       "plugin-catalog",
       query,
       compatibility,
+      source,
+      itemType,
+      versionFilter,
       marketPage,
       marketPageSize,
     ],
@@ -246,6 +254,9 @@ export function ServerPluginsPage() {
       pluginsApi.catalog(uuid, {
         q: query || undefined,
         compatibility: compatibility === "all" ? undefined : compatibility,
+        source: source === "all" ? undefined : source,
+        type: itemType === "all" ? undefined : itemType,
+        gameVersion: versionFilter || undefined,
         limit: marketPageSize,
         offset: (marketPage - 1) * marketPageSize,
       }),
@@ -473,6 +484,49 @@ export function ServerPluginsPage() {
     },
   ]
 
+  const serverContext = catalog.data?.serverContext
+  const showItemType =
+    !serverContext?.gameType || serverContext.gameType === "minecraft"
+  const catalogSources = serverContext?.availableSources?.length
+    ? serverContext.availableSources
+    : ["curseforge", "hangar", "modrinth", "spig"]
+  const sourceValues = Array.from(
+    new Set([
+      ...catalogSources.map((value) => (value === "spiget" ? "spig" : value)),
+      "manual",
+    ])
+  )
+  const sourceItems = [
+    { value: "all", label: t("server.plugins.sourceAll") },
+    ...sourceValues.map((value) => ({ value, label: sourceLabel(value) })),
+  ]
+  const itemTypeItems = [
+    { value: "all", label: t("server.plugins.typeAll") },
+    { value: "plugin", label: t("server.plugins.typePlugin") },
+    { value: "mod", label: t("server.plugins.typeMod") },
+    { value: "modpack", label: t("server.plugins.typeModpack") },
+  ]
+  const hasFilters =
+    query !== "" ||
+    source !== "all" ||
+    itemType !== "all" ||
+    versionFilter !== "" ||
+    compatibility !== "compatible"
+  const applyVersionFilter = () => {
+    setVersionFilter(versionInput.trim())
+    setMarketPage(1)
+  }
+  const resetFilters = () => {
+    setInput("")
+    setQuery("")
+    setSource("all")
+    setItemType("all")
+    setVersionInput("")
+    setVersionFilter("")
+    setCompatibility("compatible")
+    setMarketPage(1)
+  }
+
   const refreshing =
     tab === "market"
       ? catalog.isFetching
@@ -549,12 +603,13 @@ export function ServerPluginsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-3">
                 <form
-                  className="flex flex-1 items-center gap-2 sm:max-w-md"
+                  className="flex items-center gap-2 sm:max-w-md"
                   onSubmit={(event) => {
                     event.preventDefault()
                     setQuery(input.trim())
+                    setVersionFilter(versionInput.trim())
                     setMarketPage(1)
                   }}
                 >
@@ -568,29 +623,102 @@ export function ServerPluginsPage() {
                     {t("common.search")}
                   </Button>
                 </form>
-                <Select
-                  value={compatibility}
-                  items={compatibilityItems}
-                  onValueChange={(value) => {
-                    setCompatibility((value ?? "all") as CompatibilityFilter)
-                    setMarketPage(1)
-                  }}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="sm:ml-auto sm:w-44"
-                    aria-label={t("server.plugins.compatibility")}
+                <div className="flex flex-wrap items-center gap-2">
+                  {showItemType && (
+                    <Select
+                      value={itemType}
+                      items={itemTypeItems}
+                      onValueChange={(value) => {
+                        setItemType(value ?? "all")
+                        setMarketPage(1)
+                      }}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="w-36"
+                        aria-label={t("server.plugins.typeLabel")}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {itemTypeItems.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <Select
+                    value={source}
+                    items={sourceItems}
+                    onValueChange={(value) => {
+                      setSource(value ?? "all")
+                      setMarketPage(1)
+                    }}
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {compatibilityItems.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                    <SelectTrigger
+                      size="sm"
+                      className="w-40"
+                      aria-label={t("server.plugins.source")}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sourceItems.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.value !== "all" && (
+                            <PluginSourceIcon source={option.value} />
+                          )}
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={compatibility}
+                    items={compatibilityItems}
+                    onValueChange={(value) => {
+                      setCompatibility((value ?? "all") as CompatibilityFilter)
+                      setMarketPage(1)
+                    }}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="w-40"
+                      aria-label={t("server.plugins.compatibility")}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {compatibilityItems.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    value={versionInput}
+                    placeholder={t("server.plugins.gameVersionPlaceholder")}
+                    aria-label={t("server.plugins.gameVersion")}
+                    maxLength={32}
+                    className="h-8 w-40"
+                    onChange={(event) => setVersionInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault()
+                        applyVersionFilter()
+                      }
+                    }}
+                  />
+                  {hasFilters && (
+                    <Button variant="ghost" size="sm" onClick={resetFilters}>
+                      <RotateCcwIcon />
+                      {t("server.plugins.resetFilters")}
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {catalog.isLoading ? (
