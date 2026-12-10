@@ -369,10 +369,30 @@ export type PluginCatalogItem = {
   version?: string
   supportedVersions?: string[]
   compatibility?: string
+  compatibilityCode?: string
+  compatibilityParams?: Record<string, string | number>
+  compatibilityReason?: string
   downloads?: number
   projectUrl?: string
   itemType?: string
   gameTypeSlug?: string
+}
+
+export type PluginDependencyPreview = {
+  name?: string
+  version?: string
+  source?: string
+  identifier?: string
+  status?: string
+}
+
+export type PluginResolvePreview = {
+  version?: string
+  dependencies?: PluginDependencyPreview[]
+}
+
+export type PluginCatalogDetailResponse = PluginCatalogItem & {
+  resolvePreview?: PluginResolvePreview
 }
 
 export type PluginCatalogResponse = {
@@ -383,6 +403,7 @@ export type PluginCatalogResponse = {
   totals?: Record<string, number>
   serverContext?: {
     gameVersion?: string
+    mcVersion?: string
     gameType?: string
     serverType?: string
     availableSources?: string[]

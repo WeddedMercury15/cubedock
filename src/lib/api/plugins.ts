@@ -1,6 +1,7 @@
 import { agentToken } from "./agent"
 import { api, readLanguage } from "./client"
 import type {
+  PluginCatalogDetailResponse,
   PluginCatalogItem,
   PluginCatalogResponse,
   PluginInstallListResponse,
@@ -64,6 +65,29 @@ export const pluginsApi = {
           compatibility: query.compatibility,
           limit: query.limit ?? 24,
           offset: query.offset ?? 0,
+        },
+      }
+    ),
+  resolve: (
+    uuid: string,
+    slug: string,
+    query: {
+      gameVersion?: string
+      serverType?: string
+      type?: string
+      version?: string
+    } = {}
+  ) =>
+    api.get<PluginCatalogDetailResponse>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/plugins/catalog/${encodeURIComponent(slug)}/`,
+      {
+        query: {
+          resolve: 1,
+          game_version: query.gameVersion,
+          mc_version: query.gameVersion,
+          server_type: query.serverType,
+          type: query.type,
+          version: query.version,
         },
       }
     ),

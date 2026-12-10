@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import {
   keepPreviousData,
   useMutation,
@@ -7,16 +7,22 @@ import {
 } from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
 import {
+  AlertTriangleIcon,
   ArrowUpCircleIcon,
+  CheckCircle2Icon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
+  HelpCircleIcon,
   PackageIcon,
   PuzzleIcon,
   RefreshCwIcon,
   RotateCcwIcon,
   SearchIcon,
+  ServerIcon,
+  TagIcon,
   Trash2Icon,
+  XCircleIcon,
 } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
@@ -58,6 +64,7 @@ import {
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useI18n, type MessageKey } from "@/i18n"
+import { useServer } from "@/hooks/use-server"
 import { pluginsApi } from "@/lib/api/plugins"
 import type {
   PluginCatalogItem,
@@ -244,6 +251,40 @@ function PaginationBar({
   )
 }
 
+function InstallFact({
+  icon,
+  primary,
+  secondary,
+  tone = "default",
+}: {
+  icon: ReactNode
+  primary: ReactNode
+  secondary?: ReactNode
+  tone?: "default" | "success" | "warning" | "error"
+}) {
+  return (
+    <div className="flex items-start gap-3 p-3">
+      <span
+        className={cn(
+          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted",
+          tone === "success" && "text-emerald-600 dark:text-emerald-400",
+          tone === "warning" && "text-amber-600 dark:text-amber-400",
+          tone === "error" && "text-destructive",
+          tone === "default" && "text-muted-foreground"
+        )}
+      >
+        {icon}
+      </span>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-medium">{primary}</span>
+        {secondary && (
+          <span className="text-xs text-muted-foreground">{secondary}</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function ServerPluginsPage() {
   const { t, language } = useI18n()
   const isZh = language === "zh-CN"
@@ -317,6 +358,39 @@ export function ServerPluginsPage() {
       }),
     enabled: Boolean(uuid),
     placeholderData: keepPreviousData,
+  })
+
+  const server = useServer(uuid)
+
+  const resolve = useQuery({
+    queryKey: [
+      "server",
+      uuid,
+      "plugin-resolve",
+      installing?.source,
+      installing?.slug,
+      installing?.version,
+      installing?.itemType,
+      versionFilter,
+      catalog.data?.serverContext?.gameVersion,
+      catalog.data?.serverContext?.serverType,
+    ],
+    queryFn: () => {
+      if (!installing) {
+        throw new Error("Missing plugin")
+      }
+      return pluginsApi.resolve(uuid, installing.slug, {
+        gameVersion:
+          versionFilter ||
+          catalog.data?.serverContext?.gameVersion ||
+          catalog.data?.serverContext?.mcVersion,
+        serverType: catalog.data?.serverContext?.serverType,
+        type: installing.itemType,
+        version: installing.version,
+      })
+    },
+    enabled: Boolean(uuid && installing?.slug),
+    retry: false,
   })
 
   const installRows = installed.data?.results ?? []
@@ -587,6 +661,69 @@ export function ServerPluginsPage() {
     { value: "all", label: t("server.plugins.sourceAll") },
     ...sourceValues.map((value) => ({ value, label: sourceLabel(value) })),
   ]
+  const resolvePreview = resolve.data?.resolvePreview
+  const resolveDependencies = resolvePreview?.dependencies ?? []
+  const pendingDependencies = resolveDependencies.filter(
+    (entry) => entry.status === "pending" || entry.status === "queued"
+  )
+  const installedDependencies = resolveDependencies.filter(
+    (entry) => entry.status === "already_installed"
+  )
+  const unresolvedDependencies = resolveDependencies.filter(
+    (entry) => entry.status === "unresolved"
+  )
+  const dialogGameVersion =
+    versionFilter ||
+    serverContext?.gameVersion ||
+    serverContext?.mcVersion ||
+    ""
+  const dialogVersion = installing
+    ? resolvePreview?.version ||
+      installing.version ||
+      (installing.supportedVersions && installing.supportedVersions.length > 1
+        ? t("server.plugins.supportedCount", {
+            count: installing.supportedVersions.length,
+          })
+        : t("server.plugins.versionLatest"))
+    : ""
+  const compatibilityKey = installing?.compatibility
+    ? COMPATIBILITY_LABEL[
+        installing.compatibility as keyof typeof COMPATIBILITY_LABEL
+      ]
+    : undefined
+  const dialogCompatibility = compatibilityKey ? t(compatibilityKey) : ""
+  const dialogReasonKey = installing?.compatibilityCode
+    ? (`server.plugins.reason.${installing.compatibilityCode}` as MessageKey)
+    : null
+  const dialogReason = dialogReasonKey
+    ? t(dialogReasonKey, installing?.compatibilityParams ?? {})
+    : ""
+  const dialogReasonText =
+    dialogReason && dialogReason !== dialogReasonKey
+      ? dialogReason
+      : (installing?.compatibilityReason ?? "")
+  const dialogSubtitle = installing
+    ? [
+        sourceLabel(installing.source),
+        installing.itemType === "modpack"
+          ? t("server.plugins.typeModpack")
+          : installing.itemType === "mod"
+            ? t("server.plugins.typeMod")
+            : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : ""
+  const dialogTitle = (() => {
+    if (!installing) {
+      return ""
+    }
+    const original = installing.name ?? installing.slug
+    const zh = isZh ? zhName(installing) : ""
+    return zh && original && original !== zh
+      ? `${original} · ${zh}`
+      : zh || original
+  })()
   const itemTypeItems = [
     { value: "all", label: t("server.plugins.typeAll") },
     { value: "plugin", label: t("server.plugins.typePlugin") },
@@ -1147,15 +1284,102 @@ export function ServerPluginsPage() {
         open={installing !== null}
         onOpenChange={(open) => !open && setInstalling(null)}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("server.plugins.installTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("server.plugins.installDescription", {
-                name: installing ? displayName(installing) : "",
-              })}
-            </DialogDescription>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="items-center gap-2 text-center">
+            <div className="flex size-16 items-center justify-center overflow-hidden rounded-xl bg-muted">
+              {installing?.iconUrl ? (
+                <img
+                  src={installing.iconUrl}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              ) : (
+                <PuzzleIcon className="size-7 text-muted-foreground" />
+              )}
+            </div>
+            <DialogTitle className="text-lg">{dialogTitle}</DialogTitle>
+            <DialogDescription>{dialogSubtitle}</DialogDescription>
           </DialogHeader>
+
+          <div className="divide-y rounded-xl border">
+            <InstallFact
+              icon={
+                installing?.compatibility === "compatible" ? (
+                  <CheckCircle2Icon className="size-4" />
+                ) : installing?.compatibility === "incompatible" ? (
+                  <XCircleIcon className="size-4" />
+                ) : (
+                  <HelpCircleIcon className="size-4" />
+                )
+              }
+              tone={
+                installing?.compatibility === "compatible"
+                  ? "success"
+                  : installing?.compatibility === "incompatible"
+                    ? "error"
+                    : "warning"
+              }
+              primary={dialogCompatibility}
+              secondary={dialogReasonText}
+            />
+            <InstallFact
+              icon={<TagIcon className="size-4" />}
+              primary={dialogVersion}
+              secondary={`MC ${dialogGameVersion || "—"}`}
+            />
+            <InstallFact
+              icon={<ServerIcon className="size-4" />}
+              primary={server.data?.name ?? uuid}
+              secondary={t("server.plugins.labelServer")}
+            />
+            {resolve.isFetching && (
+              <InstallFact
+                icon={<Spinner />}
+                primary={t("server.plugins.dependenciesChecking")}
+              />
+            )}
+            {!resolve.isFetching && pendingDependencies.length > 0 && (
+              <InstallFact
+                icon={<DownloadIcon className="size-4" />}
+                tone="warning"
+                primary={t("server.plugins.dependenciesWillInstall", {
+                  count: pendingDependencies.length,
+                })}
+                secondary={pendingDependencies
+                  .map((entry) =>
+                    [entry.name ?? entry.identifier, entry.version]
+                      .filter(Boolean)
+                      .join(" ")
+                  )
+                  .join("、")}
+              />
+            )}
+            {!resolve.isFetching && installedDependencies.length > 0 && (
+              <InstallFact
+                icon={<CheckCircle2Icon className="size-4" />}
+                tone="success"
+                primary={t("server.plugins.dependenciesAlreadyInstalled", {
+                  count: installedDependencies.length,
+                })}
+                secondary={installedDependencies
+                  .map((entry) => entry.name ?? entry.identifier ?? "")
+                  .join("、")}
+              />
+            )}
+            {!resolve.isFetching && unresolvedDependencies.length > 0 && (
+              <InstallFact
+                icon={<AlertTriangleIcon className="size-4" />}
+                tone="warning"
+                primary={t("server.plugins.dependenciesUnresolved", {
+                  count: unresolvedDependencies.length,
+                })}
+                secondary={unresolvedDependencies
+                  .map((entry) => entry.name ?? entry.identifier ?? "")
+                  .join("、")}
+              />
+            )}
+          </div>
+
           {installing?.compatibility === "incompatible" && (
             <Alert variant="destructive">
               <AlertDescription>
@@ -1163,11 +1387,20 @@ export function ServerPluginsPage() {
               </AlertDescription>
             </Alert>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setInstalling(null)}>
-              {t("common.cancel")}
-            </Button>
+
+          {installing?.itemType === "modpack" && (
+            <p className="text-xs text-muted-foreground">
+              {t("server.plugins.modpackNote")}
+            </p>
+          )}
+
+          <p className="text-xs text-muted-foreground">
+            {t("server.plugins.installConfirmNote")}
+          </p>
+
+          <div className="flex flex-col gap-2">
             <Button
+              className="w-full"
               variant={
                 installing?.compatibility === "incompatible"
                   ? "destructive"
@@ -1181,7 +1414,14 @@ export function ServerPluginsPage() {
                 ? t("server.plugins.forceInstall")
                 : t("server.plugins.install")}
             </Button>
-          </DialogFooter>
+            <Button
+              variant="ghost"
+              className="w-full"
+              onClick={() => setInstalling(null)}
+            >
+              {t("common.cancel")}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
