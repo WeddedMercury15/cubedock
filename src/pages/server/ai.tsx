@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
 import {
+  ArrowUpIcon,
   BotIcon,
   PlusIcon,
   RefreshCwIcon,
-  SendIcon,
   Trash2Icon,
   Undo2Icon,
   UserIcon,
@@ -14,6 +14,7 @@ import {
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import {
   Dialog,
   DialogContent,
@@ -22,10 +23,37 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group"
+import {
+  Message,
+  MessageAvatar,
+  MessageContent,
+  MessageFooter,
+} from "@/components/ui/message"
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
 import { aiApi, type AIMessage } from "@/lib/api/ai"
-import { cn } from "@/lib/utils"
+import { formatDateTime } from "@/lib/format"
 
 function messageText(message: AIMessage) {
   if (typeof message.content === "string") {
@@ -62,7 +90,6 @@ export function ServerAiPage() {
   const [error, setError] = useState<string | null>(null)
   const [removingSession, setRemovingSession] = useState(false)
   const [rollbackOpen, setRollbackOpen] = useState(false)
-  const scrollRef = useRef<HTMLDivElement>(null)
 
   const sessions = useQuery({
     queryKey: ["server", uuid, "ai", "sessions"],
@@ -71,6 +98,10 @@ export function ServerAiPage() {
   })
 
   const rows = sessions.data?.results ?? []
+  const sessionItems = rows.map((session) => ({
+    value: session.id,
+    label: session.title ?? session.summary ?? session.id.slice(0, 8),
+  }))
 
   useEffect(() => {
     if (!sessionId && rows.length > 0) {
@@ -145,16 +176,9 @@ export function ServerAiPage() {
       setError(cause instanceof Error ? cause.message : t("error.generic")),
   })
 
-  useEffect(() => {
-    const element = scrollRef.current
-    if (element) {
-      element.scrollTop = element.scrollHeight
-    }
-  }, [list.length])
-
   function submit() {
     const content = input.trim()
-    if (!content || !sessionId) {
+    if (!content || !sessionId || send.isPending) {
       return
     }
     send.mutate(content)
@@ -173,17 +197,26 @@ export function ServerAiPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {rows.length > 0 && (
-            <select
+            <Select
               value={sessionId}
-              className="h-8 max-w-56 rounded-lg border border-input bg-transparent px-2 text-sm"
-              onChange={(event) => setSessionId(event.target.value)}
+              items={sessionItems}
+              onValueChange={(value) => setSessionId(value ?? "")}
             >
-              {rows.map((session) => (
-                <option key={session.id} value={session.id}>
-                  {session.title ?? session.summary ?? session.id.slice(0, 8)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                size="sm"
+                className="w-48"
+                aria-label={t("server.ai.selectSession")}
+              >
+                <SelectValue placeholder={t("server.ai.selectSession")} />
+              </SelectTrigger>
+              <SelectContent>
+                {sessionItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
           <Button
             variant="outline"
@@ -232,86 +265,129 @@ export function ServerAiPage() {
         </Alert>
       )}
 
-      <div
-        ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto rounded-lg border p-4"
-      >
+      <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
         {sessions.isLoading || (sessionId && messages.isLoading) ? (
-          <LoadingState />
-        ) : !sessionId ? (
-          <EmptyState title={t("server.ai.empty")} />
-        ) : messages.isError ? (
-          <ErrorState
-            message={
-              messages.error instanceof Error
-                ? messages.error.message
-                : undefined
-            }
-            onRetry={() => void messages.refetch()}
-          />
-        ) : list.length === 0 ? (
-          <EmptyState title={t("server.ai.emptyMessages")} />
-        ) : (
-          <div className="flex flex-col gap-4">
-            {list.map((message, index) => {
-              const isUser = message.role === "user"
-              const text = messageText(message)
-              if (!text) {
-                return null
-              }
-              return (
-                <div
-                  key={message.id ?? index}
-                  className={cn(
-                    "flex gap-2",
-                    isUser ? "flex-row-reverse" : "flex-row"
-                  )}
-                >
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
-                    {isUser ? (
-                      <UserIcon className="size-4" />
-                    ) : (
-                      <BotIcon className="size-4" />
-                    )}
-                  </div>
-                  <div
-                    className={cn(
-                      "max-w-[80%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap",
-                      isUser ? "bg-primary text-primary-foreground" : "bg-muted"
-                    )}
-                  >
-                    {text}
-                  </div>
-                </div>
-              )
-            })}
+          <div className="flex h-full items-center justify-center p-4">
+            <LoadingState />
           </div>
+        ) : !sessionId ? (
+          <div className="flex h-full items-center justify-center p-4">
+            <EmptyState title={t("server.ai.empty")} />
+          </div>
+        ) : messages.isError ? (
+          <div className="flex h-full items-center justify-center p-4">
+            <ErrorState
+              message={
+                messages.error instanceof Error
+                  ? messages.error.message
+                  : undefined
+              }
+              onRetry={() => void messages.refetch()}
+            />
+          </div>
+        ) : list.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-muted">
+              <BotIcon className="size-5 text-muted-foreground" />
+            </span>
+            <p className="text-sm text-muted-foreground">
+              {t("server.ai.emptyMessages")}
+            </p>
+          </div>
+        ) : (
+          <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+            <MessageScroller>
+              <MessageScrollerViewport>
+                <MessageScrollerContent className="p-4">
+                  {list.map((message, index) => {
+                    const isUser = message.role === "user"
+                    const text = messageText(message)
+                    if (!text) {
+                      return null
+                    }
+                    return (
+                      <MessageScrollerItem
+                        key={message.id ?? index}
+                        messageId={message.id ?? String(index)}
+                        scrollAnchor={isUser}
+                      >
+                        <Message align={isUser ? "end" : "start"}>
+                          <MessageAvatar>
+                            {isUser ? (
+                              <UserIcon className="size-4" />
+                            ) : (
+                              <BotIcon className="size-4" />
+                            )}
+                          </MessageAvatar>
+                          <MessageContent>
+                            <Bubble
+                              align={isUser ? "end" : "start"}
+                              variant={isUser ? "default" : "muted"}
+                            >
+                              <BubbleContent className="whitespace-pre-wrap">
+                                {text}
+                              </BubbleContent>
+                            </Bubble>
+                            {message.createdAt && (
+                              <MessageFooter>
+                                {formatDateTime(message.createdAt)}
+                              </MessageFooter>
+                            )}
+                          </MessageContent>
+                        </Message>
+                      </MessageScrollerItem>
+                    )
+                  })}
+                </MessageScrollerContent>
+              </MessageScrollerViewport>
+              <MessageScrollerButton />
+            </MessageScroller>
+          </MessageScrollerProvider>
         )}
       </div>
 
-      <div className="flex items-end gap-2">
-        <textarea
-          value={input}
-          rows={2}
-          placeholder={t("server.ai.placeholder")}
-          className="min-h-16 flex-1 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault()
-              submit()
-            }
-          }}
-        />
-        <Button
-          size="icon"
-          aria-label={t("server.ai.send")}
-          disabled={!input.trim() || !sessionId || send.isPending}
-          onClick={submit}
-        >
-          {send.isPending ? <Spinner /> : <SendIcon />}
-        </Button>
-      </div>
+      <form
+        className="flex flex-col gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault()
+          submit()
+        }}
+      >
+        <InputGroup>
+          <InputGroupTextarea
+            value={input}
+            rows={1}
+            placeholder={t("server.ai.placeholder")}
+            className="max-h-40 px-3 py-2.5"
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault()
+                submit()
+              }
+            }}
+          />
+          <InputGroupAddon align="block-end" className="pb-2">
+            <InputGroupButton
+              type="submit"
+              size="icon-sm"
+              variant="default"
+              className="ml-auto rounded-full"
+              aria-label={t("server.ai.send")}
+              disabled={!input.trim() || !sessionId || send.isPending}
+            >
+              {send.isPending ? <Spinner /> : <ArrowUpIcon />}
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+        <p className="text-xs text-muted-foreground">
+          {t("server.ai.inputHint")}
+        </p>
+      </form>
 
       <Dialog open={removingSession} onOpenChange={setRemovingSession}>
         <DialogContent>
