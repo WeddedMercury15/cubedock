@@ -36,15 +36,17 @@ import {
 } from "@/lib/api/mgmt-panels"
 import { cn } from "@/lib/utils"
 import { ServerConsolePage } from "./console"
+import { DstPanelPage } from "./dst-panel"
+import { MinecraftSettingsPanelPage } from "./minecraft-settings-panel"
 import { ServerPlayersPage } from "./players"
-import { ServerSettingsPage } from "./settings"
-import { ServerStartupPage } from "./startup"
+import { SatisfactoryPanelPage } from "./satisfactory-panel"
 
 const NATIVE_VIEWS: Record<string, ComponentType> = {
   "minecraft-players": ServerPlayersPage,
   "rcon-console": ServerConsolePage,
-  "minecraft-settings": ServerStartupPage,
-  "satisfactory-api": ServerSettingsPage,
+  "minecraft-settings": MinecraftSettingsPanelPage,
+  "satisfactory-api": SatisfactoryPanelPage,
+  "dst-control": DstPanelPage,
 }
 
 export function ServerMgmtPanelsPage() {
@@ -76,7 +78,9 @@ export function ServerMgmtPanelsPage() {
   const installed = useMemo(
     () =>
       rows.filter(
-        (panel) => panel.enabled && (!panel.catalogState || panel.catalogState === "ready")
+        (panel) =>
+          panel.enabled &&
+          (!panel.catalogState || panel.catalogState === "ready")
       ),
     [rows]
   )
@@ -92,7 +96,8 @@ export function ServerMgmtPanelsPage() {
     [rows]
   )
 
-  const active = installed.find((panel) => panel.id === selected) ?? installed[0]
+  const active =
+    installed.find((panel) => panel.id === selected) ?? installed[0]
   const activeVersionItems = Object.fromEntries(
     (active?.packageVersions ?? []).map((version) => [
       version.version,
@@ -163,14 +168,19 @@ export function ServerMgmtPanelsPage() {
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["server", uuid, "mgmt-panels"] })
 
-  function showResult(result: MgmtPanelActionResult | undefined, fallback: string) {
+  function showResult(
+    result: MgmtPanelActionResult | undefined,
+    fallback: string
+  ) {
     if (!result) {
       setMessage(fallback)
       setMessageError(false)
       return
     }
     if (result.processAction === "reinstall") {
-      setMessage(result.processMessage || t("server.mgmtPanels.installedRequiresRestart"))
+      setMessage(
+        result.processMessage || t("server.mgmtPanels.installedRequiresRestart")
+      )
       setMessageError(true)
       return
     }
@@ -193,7 +203,11 @@ export function ServerMgmtPanelsPage() {
       setSelected(variables.panel.id)
     },
     onError: (cause) => {
-      setMessage(cause instanceof Error ? cause.message : t("server.mgmtPanels.toggleFailed"))
+      setMessage(
+        cause instanceof Error
+          ? cause.message
+          : t("server.mgmtPanels.toggleFailed")
+      )
       setMessageError(true)
     },
   })
@@ -206,7 +220,11 @@ export function ServerMgmtPanelsPage() {
       await invalidate()
     },
     onError: (cause) => {
-      setMessage(cause instanceof Error ? cause.message : t("server.mgmtPanels.toggleFailed"))
+      setMessage(
+        cause instanceof Error
+          ? cause.message
+          : t("server.mgmtPanels.toggleFailed")
+      )
       setMessageError(true)
     },
   })
@@ -217,12 +235,18 @@ export function ServerMgmtPanelsPage() {
     onSuccess: async (result, variables) => {
       showResult(
         result,
-        t("server.mgmtPanels.installedWithVersion", { version: variables.version })
+        t("server.mgmtPanels.installedWithVersion", {
+          version: variables.version,
+        })
       )
       await invalidate()
     },
     onError: (cause) => {
-      setMessage(cause instanceof Error ? cause.message : t("server.mgmtPanels.toggleFailed"))
+      setMessage(
+        cause instanceof Error
+          ? cause.message
+          : t("server.mgmtPanels.toggleFailed")
+      )
       setMessageError(true)
     },
   })
@@ -301,7 +325,11 @@ export function ServerMgmtPanelsPage() {
         <EmptyState
           title={t("server.mgmtPanels.emptyInstalled")}
           action={
-            <Button variant="outline" size="sm" onClick={() => setCatalogOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCatalogOpen(true)}
+            >
               {t("server.mgmtPanels.openCatalog")}
             </Button>
           }
@@ -333,34 +361,43 @@ export function ServerMgmtPanelsPage() {
             </div>
             {active && (
               <div className="ml-auto flex items-center gap-2">
-                {active.packageVersions && active.packageVersions.length > 1 && (
-                  <Select
-                    items={activeVersionItems}
-                    value={active.installedPackageVersion || ""}
-                    onValueChange={(value) => {
-                      if (!value || value === active.installedPackageVersion) {
-                        return
-                      }
-                      switchVersion.mutate({ panel: active, version: value })
-                    }}
-                  >
-                    <SelectTrigger className="w-40" size="sm">
-                      <SelectValue placeholder={t("server.mgmtPanels.versionLabel")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {active.packageVersions.map((version) => (
-                          <SelectItem key={version.version} value={version.version}>
-                            v{version.version}
-                            {version.recommended
-                              ? ` · ${t("server.mgmtPanels.versionRecommended")}`
-                              : ""}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                )}
+                {active.packageVersions &&
+                  active.packageVersions.length > 1 && (
+                    <Select
+                      items={activeVersionItems}
+                      value={active.installedPackageVersion || ""}
+                      onValueChange={(value) => {
+                        if (
+                          !value ||
+                          value === active.installedPackageVersion
+                        ) {
+                          return
+                        }
+                        switchVersion.mutate({ panel: active, version: value })
+                      }}
+                    >
+                      <SelectTrigger className="w-40" size="sm">
+                        <SelectValue
+                          placeholder={t("server.mgmtPanels.versionLabel")}
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {active.packageVersions.map((version) => (
+                            <SelectItem
+                              key={version.version}
+                              value={version.version}
+                            >
+                              v{version.version}
+                              {version.recommended
+                                ? ` · ${t("server.mgmtPanels.versionRecommended")}`
+                                : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
                 {active.kind === "external" && (
                   <>
                     <Button
@@ -375,7 +412,9 @@ export function ServerMgmtPanelsPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => window.open(frameUrl, "_blank", "noopener")}
+                        onClick={() =>
+                          window.open(frameUrl, "_blank", "noopener")
+                        }
                       >
                         <ExternalLinkIcon />
                         {t("server.mgmtPanels.openInNewTab")}
@@ -465,7 +504,10 @@ export function ServerMgmtPanelsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
+      <Dialog
+        open={removing !== null}
+        onOpenChange={(open) => !open && setRemoving(null)}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("server.mgmtPanels.uninstall")}</DialogTitle>
@@ -564,7 +606,10 @@ function InstallRow({
       )}
       <Button
         size="sm"
-        disabled={pending || Boolean(panel.catalogState && panel.catalogState !== "ready")}
+        disabled={
+          pending ||
+          Boolean(panel.catalogState && panel.catalogState !== "ready")
+        }
         onClick={() => onInstall(version)}
       >
         {pending ? <Spinner /> : null}

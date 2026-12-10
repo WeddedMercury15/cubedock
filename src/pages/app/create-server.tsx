@@ -46,7 +46,31 @@ export function CreateServerPage() {
   const [templateId, setTemplateId] = useState("")
   const [planSlug, setPlanSlug] = useState(search.plan ?? "")
   const [name, setName] = useState("")
+  const [variables, setVariables] = useState<Record<string, string>>({})
   const [error, setError] = useState("")
+
+  const templateDetail = useQuery({
+    queryKey: ["server-template", templateId],
+    queryFn: () => serversApi.template(templateId),
+    enabled: Boolean(templateId),
+    staleTime: 5 * 60_000,
+  })
+
+  useEffect(() => {
+    const list = templateDetail.data?.variables ?? []
+    if (list.length === 0) {
+      setVariables({})
+      return
+    }
+    const next: Record<string, string> = {}
+    for (const variable of list) {
+      if (variable.userEditable === false) {
+        continue
+      }
+      next[variable.key] = String(variable.defaultValue ?? "")
+    }
+    setVariables(next)
+  }, [templateDetail.data])
 
   const games = catalog.data?.games ?? []
   const plans = useMemo(
@@ -118,16 +142,27 @@ export function CreateServerPage() {
   }, [catalog.data, gameSlug, templateId, selectedGame])
 
   const create = useMutation({
-    mutationFn: () =>
-      serversApi.create({
+    mutationFn: async () => {
+      const payload = {
         name: name.trim(),
         templateId,
         planId: selectedPlan?.id,
         memoryMb: selectedPlan?.memoryMb,
         diskMb: selectedPlan?.diskMb,
         cpuPercent: selectedPlan?.cpuPercent,
-        variables: {},
-      }),
+        variables,
+      }
+      const preflight = await serversApi.preflight(payload)
+      if (preflight.errors) {
+        for (const value of Object.values(preflight.errors)) {
+          throw new Error(Array.isArray(value) ? value[0] : value)
+        }
+      }
+      if (preflight.ok === false && preflight.message) {
+        throw new Error(preflight.message)
+      }
+      return serversApi.create(payload)
+    },
     onSuccess: async (result) => {
       const uuid = result.server?.uuid ?? result.uuid
       if (uuid) {
@@ -252,7 +287,9 @@ export function CreateServerPage() {
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="server-name">{t("create.name")}</FieldLabel>
+                <FieldLabel htmlFor="server-name">
+                  {t("create.name")}
+                </FieldLabel>
                 <Input
                   id="server-name"
                   value={name}
@@ -260,6 +297,67 @@ export function CreateServerPage() {
                   placeholder={t("create.namePlaceholder")}
                 />
               </Field>
+
+              {(templateDetail.data?.variables ?? [])
+                .filter((variable) => variable.userEditable !== false)
+                .map((variable) => {
+                  const optionItems = Object.fromEntries(
+                    (variable.options ?? []).map((option) => [
+                      String(option.value ?? ""),
+                      option.label ?? String(option.value ?? ""),
+                    ])
+                  )
+                  return (
+                    <Field key={variable.key}>
+                      <FieldLabel>{variable.label || variable.key}</FieldLabel>
+                      {variable.options?.length ? (
+                        <Select
+                          items={optionItems}
+                          value={variables[variable.key] ?? ""}
+                          onValueChange={(value) =>
+                            setVariables((current) => ({
+                              ...current,
+                              [variable.key]: value ?? "",
+                            }))
+                          }
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue
+                              placeholder={t("create.selectPlaceholder")}
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {(variable.options ?? []).map((option) => (
+                                <SelectItem
+                                  key={String(option.value ?? "")}
+                                  value={String(option.value ?? "")}
+                                >
+                                  {option.label ?? String(option.value ?? "")}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Input
+                          value={variables[variable.key] ?? ""}
+                          onChange={(event) =>
+                            setVariables((current) => ({
+                              ...current,
+                              [variable.key]: event.target.value,
+                            }))
+                          }
+                        />
+                      )}
+                      {variable.description && (
+                        <p className="text-xs text-muted-foreground">
+                          {variable.description}
+                        </p>
+                      )}
+                    </Field>
+                  )
+                })}
             </FieldGroup>
 
             {error && (
@@ -277,9 +375,7 @@ export function CreateServerPage() {
               }}
             >
               {create.isPending && <Spinner data-icon="inline-start" />}
-              {create.isPending
-                ? t("create.submitting")
-                : t("create.submit")}
+              {create.isPending ? t("create.submitting") : t("create.submit")}
             </Button>
           </CardContent>
         </Card>
@@ -288,8 +384,7 @@ export function CreateServerPage() {
           <CardHeader>
             <CardTitle>{t("create.summary")}</CardTitle>
             <CardDescription>
-              {selectedGame?.name ?? "—"} ·{" "}
-              {selectedTemplate?.name ?? "—"}
+              {selectedGame?.name ?? "—"} · {selectedTemplate?.name ?? "—"}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm">
@@ -298,7 +393,9 @@ export function CreateServerPage() {
               <Badge variant="secondary">{selectedPlan?.name ?? "—"}</Badge>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">{t("common.memory")}</span>
+              <span className="text-muted-foreground">
+                {t("common.memory")}
+              </span>
               <span>{formatMemory(selectedPlan?.memoryMb)}</span>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -310,9 +407,7 @@ export function CreateServerPage() {
               <span>{formatCpu(selectedPlan?.cpuPercent)}</span>
             </div>
             <div className="flex items-baseline justify-between gap-2 border-t pt-3">
-              <span className="text-muted-foreground">
-                {t("create.plan")}
-              </span>
+              <span className="text-muted-foreground">{t("create.plan")}</span>
               <span className="font-heading text-xl font-semibold">
                 {selectedPlan
                   ? `${formatMoney(selectedPlan.priceMonthly)}${t("common.perMonth")}`

@@ -7,11 +7,17 @@ import { z } from "zod"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n, type MessageKey } from "@/i18n"
 import { authApi, type OAuthProvider } from "@/lib/api/auth"
+import { ApiError } from "@/lib/api/client"
 import { useAuthStore } from "@/stores/auth"
 
 export function LoginPage() {
@@ -19,6 +25,8 @@ export function LoginPage() {
   const navigate = useNavigate()
   const login = useAuthStore((state) => state.login)
   const [error, setError] = useState("")
+  const [smsRequired, setSmsRequired] = useState(false)
+  const [smsCode, setSmsCode] = useState("")
 
   const schema = useMemo(
     () =>
@@ -36,10 +44,21 @@ export function LoginPage() {
     defaultValues: { username: "", password: "" },
   })
 
+  function needsSmsCode(cause: unknown) {
+    if (cause instanceof ApiError) {
+      const code = String(cause.code ?? "").toUpperCase()
+      if (code.includes("SMS")) {
+        return true
+      }
+    }
+    const message = cause instanceof Error ? cause.message : ""
+    return /短信|sms|verification code/i.test(message)
+  }
+
   const onSubmit = form.handleSubmit(async (values) => {
     setError("")
     try {
-      await login(values.username, values.password)
+      await login(values.username, values.password, smsCode.trim() || undefined)
       const redirect = new URLSearchParams(window.location.search).get(
         "redirect"
       )
@@ -49,6 +68,13 @@ export function LoginPage() {
       }
       await navigate({ to: "/servers" })
     } catch (cause) {
+      if (needsSmsCode(cause)) {
+        setSmsRequired(true)
+        if (smsCode.trim()) {
+          setError(t("auth.smsCodeInvalid"))
+        }
+        return
+      }
       setError(cause instanceof Error ? cause.message : t("error.generic"))
     }
   })
@@ -87,7 +113,27 @@ export function LoginPage() {
             />
             <FieldError errors={[form.formState.errors.password]} />
           </Field>
+          {smsRequired && (
+            <Field>
+              <FieldLabel htmlFor="sms-code">{t("auth.smsCode")}</FieldLabel>
+              <Input
+                id="sms-code"
+                inputMode="numeric"
+                maxLength={6}
+                autoComplete="one-time-code"
+                placeholder={t("auth.codePlaceholder")}
+                value={smsCode}
+                onChange={(event) => setSmsCode(event.target.value)}
+              />
+            </Field>
+          )}
         </FieldGroup>
+
+        {smsRequired && (
+          <Alert className="mt-4">
+            <AlertDescription>{t("auth.smsRequiredNotice")}</AlertDescription>
+          </Alert>
+        )}
 
         {error && (
           <Alert variant="destructive" className="mt-4">
@@ -175,7 +221,9 @@ function OAuthProviderButtons({ redirectTarget }: { redirectTarget: string }) {
           : provider.provider === "devmock"
             ? "auth.oauthDevMock"
             : null
-    return key ? t(key as MessageKey) : provider.displayName || provider.provider
+    return key
+      ? t(key as MessageKey)
+      : provider.displayName || provider.provider
   }
 
   async function start(provider: OAuthProvider) {
@@ -203,7 +251,9 @@ function OAuthProviderButtons({ redirectTarget }: { redirectTarget: string }) {
       }
       window.location.href = url
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("auth.oauthStartFailed"))
+      setError(
+        cause instanceof Error ? cause.message : t("auth.oauthStartFailed")
+      )
       setBusy("")
     }
   }

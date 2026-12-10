@@ -9,6 +9,7 @@ import {
   PlusIcon,
   RefreshCwIcon,
   Trash2Icon,
+  WifiIcon,
 } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
@@ -122,6 +123,34 @@ export function ServerNetworkPage() {
     onError,
   })
 
+  const check = useMutation({
+    mutationFn: () => serversApi.connectivityCheck(uuid),
+    onSuccess: (data) => {
+      const reachable =
+        data.reachable === true ||
+        data.ok === true ||
+        data.status === "ok" ||
+        data.status === "reachable"
+      const latency =
+        typeof data.latencyMs === "number"
+          ? data.latencyMs
+          : typeof data.latency === "number"
+            ? data.latency
+            : undefined
+      setNotice(
+        reachable
+          ? t("server.network.reachable", {
+              latency: latency ?? "—",
+            })
+          : t("server.network.unreachable")
+      )
+    },
+    onError: (cause) =>
+      setNotice(
+        cause instanceof Error ? cause.message : t("server.network.unreachable")
+      ),
+  })
+
   async function copyAddress(allocation: NetworkAllocation) {
     const address = `${allocation.displayHost || allocation.ip}:${allocation.port}`
     try {
@@ -147,6 +176,15 @@ export function ServerNetworkPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={check.isPending}
+            onClick={() => check.mutate()}
+          >
+            {check.isPending ? <Spinner /> : <WifiIcon />}
+            {t("server.network.checkConnectivity")}
+          </Button>
           <Button
             variant="outline"
             size="sm"

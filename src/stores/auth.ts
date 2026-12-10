@@ -15,7 +15,11 @@ type AuthState = {
   session: Session | null
   user: User | null
   status: "loading" | "authenticated" | "guest"
-  login: (username: string, password: string) => Promise<User | null>
+  login: (
+    username: string,
+    password: string,
+    smsCode?: string
+  ) => Promise<User | null>
   register: (payload: RegisterPayload) => Promise<User | null>
   adoptSession: (tokens: AuthTokens) => Promise<User | null>
   loadUser: () => Promise<User | null>
@@ -29,8 +33,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   session: initialSession,
   user: null,
   status: initialSession ? "loading" : "guest",
-  login: async (username, password) => {
-    const tokens = await authApi.login({ username, password })
+  login: async (username, password, smsCode) => {
+    const tokens = await authApi.login({
+      username,
+      password,
+      ...(smsCode ? { smsCode } : {}),
+    })
     const session: Session = {
       accessToken: tokens.access,
       refreshToken: tokens.refresh ?? null,

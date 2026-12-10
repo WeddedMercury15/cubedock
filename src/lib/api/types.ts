@@ -327,9 +327,12 @@ export type InvoiceListResponse = {
 
 export type TemplateVariable = {
   key: string
+  label?: string
   userEditable?: boolean
   defaultValue?: string | number | boolean
   description?: string
+  type?: string
+  options?: Array<{ label?: string; value?: string }>
 }
 
 export type ClientTemplate = {
@@ -504,6 +507,9 @@ export type ServerOrder = {
   id: string
   status?: string
   amount?: string | number
+  subtotal?: string | number
+  discountAmount?: string | number
+  couponCode?: string
   total?: string | number
   price?: string | number
   currency?: string

@@ -6,6 +6,7 @@ import type {
   ConsoleToken,
   CreateServerPayload,
   CreateServerResult,
+  ClientTemplate,
   NetworkAllocation,
   NetworkListResponse,
   PowerAction,
@@ -41,6 +42,14 @@ export const serversApi = {
       throw error
     }
   },
+  preflight: (payload: CreateServerPayload) =>
+    api.post<{
+      ok?: boolean
+      errors?: Record<string, string | string[]>
+      message?: string
+    }>("/api/client/servers/preflight/", payload),
+  template: (id: string) =>
+    api.get<ClientTemplate>(`/api/client/templates/${encodeURIComponent(id)}/`),
   order: (orderId: string) =>
     api.get<ServerOrder>(
       `/api/client/server-orders/${encodeURIComponent(orderId)}/`
@@ -48,7 +57,16 @@ export const serversApi = {
   payOrder: (orderId: string) =>
     api.post<CreateServerResult>(
       `/api/client/server-orders/${encodeURIComponent(orderId)}/pay/`,
-      {}
+      { paymentMethod: "wallet" }
+    ),
+  applyOrderCoupon: (orderId: string, code: string) =>
+    api.post<ServerOrder>(
+      `/api/client/server-orders/${encodeURIComponent(orderId)}/coupon/`,
+      { code }
+    ),
+  cancelOrder: (orderId: string) =>
+    api.post<unknown>(
+      `/api/client/server-orders/${encodeURIComponent(orderId)}/cancel/`
     ),
   power: (uuid: string, action: PowerAction) =>
     api.post<unknown>(
@@ -178,6 +196,12 @@ export const serversApi = {
   network: (uuid: string) =>
     api.get<NetworkListResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/network/`
+    ),
+  connectivityCheck: (uuid: string) =>
+    api.post<Record<string, unknown>>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/connectivity-check/`,
+      {},
+      { signal: AbortSignal.timeout(45_000) }
     ),
   addAllocation: (uuid: string, body: { purpose?: string } = {}) =>
     api.post<unknown>(
