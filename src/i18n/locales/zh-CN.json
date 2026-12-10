@@ -1796,6 +1796,7 @@
       "emptyMessages": "发送一条消息开始对话。",
       "placeholder": "描述你遇到的问题或要执行的操作…",
       "inputHint": "Enter 发送，Shift+Enter 换行",
+      "thinking": "AI 正在思考…",
       "send": "发送",
       "rollback": "回滚",
       "rollbackReason": "从面板回滚 AI 会话",

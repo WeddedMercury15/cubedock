@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
 import {
   ArrowUpIcon,
@@ -80,6 +85,35 @@ function messageText(message: AIMessage) {
   return message.text ?? ""
 }
 
+function agentMessagesToChat(messages: AIMessage[]) {
+  return messages.flatMap((message, index) => {
+    const blocks = Array.isArray(message.blocks)
+      ? message.blocks
+      : Array.isArray(message.parts)
+        ? message.parts
+        : []
+    const text =
+      blocks
+        .filter((block) => block.type === "text" && block.text)
+        .map((block) => block.text)
+        .join("\n") ||
+      (typeof message.content === "string"
+        ? message.content
+        : (message.text ?? ""))
+    if (!text.trim()) {
+      return []
+    }
+    return [
+      {
+        id: message.id ?? `agent-${index}`,
+        role: message.role === "user" ? "user" : "assistant",
+        text,
+        createdAt: message.time ?? message.createdAt,
+      } satisfies AIMessage,
+    ]
+  })
+}
+
 export function ServerAiPage() {
   const { t } = useI18n()
   const params = useParams({ strict: false }) as { uuid?: string }
@@ -87,6 +121,8 @@ export function ServerAiPage() {
   const queryClient = useQueryClient()
   const [sessionId, setSessionId] = useState("")
   const [input, setInput] = useState("")
+  const [pendingPrompt, setPendingPrompt] = useState("")
+  const [awaitingReply, setAwaitingReply] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [removingSession, setRemovingSession] = useState(false)
   const [rollbackOpen, setRollbackOpen] = useState(false)
@@ -116,7 +152,84 @@ export function ServerAiPage() {
     refetchInterval: sessionId ? 4000 : false,
   })
 
-  const list = useMemo(() => messages.data ?? [], [messages.data])
+  const token = useQuery({
+    queryKey: ["server", uuid, "ai", "token", sessionId],
+    queryFn: () => aiApi.token(uuid, sessionId),
+    enabled: Boolean(uuid && sessionId),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    retry: false,
+  })
+
+  const agentMessages = useQuery({
+    queryKey: [
+      "server",
+      uuid,
+      "ai",
+      "agent-messages",
+      sessionId,
+      token.data?.token,
+    ],
+    queryFn: () => aiApi.agentMessages(uuid, sessionId, token.data!.token),
+    enabled: Boolean(uuid && sessionId && token.data?.token),
+    refetchInterval: sessionId ? 3000 : false,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  })
+
+  const clientList = useMemo(() => messages.data ?? [], [messages.data])
+  const agentList = useMemo(
+    () => agentMessagesToChat(agentMessages.data ?? []),
+    [agentMessages.data]
+  )
+  const baseList = agentList.length > 0 ? agentList : clientList
+  const pendingVisible =
+    pendingPrompt.trim() !== "" &&
+    !baseList.some(
+      (message) =>
+        message.role === "user" &&
+        messageText(message).trim() === pendingPrompt.trim()
+    )
+  const list = pendingVisible
+    ? [
+        ...baseList,
+        {
+          id: "pending-prompt",
+          role: "user",
+          text: pendingPrompt,
+        } satisfies AIMessage,
+      ]
+    : baseList
+
+  useEffect(() => {
+    setPendingPrompt("")
+    setAwaitingReply(false)
+  }, [sessionId])
+
+  useEffect(() => {
+    if (!pendingPrompt) {
+      return
+    }
+    const source = agentList.length > 0 ? agentList : clientList
+    const found = source.some(
+      (message) =>
+        message.role === "user" &&
+        messageText(message).trim() === pendingPrompt.trim()
+    )
+    if (found) {
+      setPendingPrompt("")
+    }
+  }, [agentList, clientList, pendingPrompt])
+
+  useEffect(() => {
+    if (!awaitingReply) {
+      return
+    }
+    const last = list[list.length - 1]
+    if (last?.role === "assistant") {
+      setAwaitingReply(false)
+    }
+  }, [awaitingReply, list])
 
   const create = useMutation({
     mutationFn: () => aiApi.createSession(uuid),
@@ -137,15 +250,31 @@ export function ServerAiPage() {
   })
 
   const send = useMutation({
-    mutationFn: (content: string) =>
-      aiApi.sendMessage(uuid, sessionId, content, list.length + 1),
+    mutationFn: async (content: string) => {
+      const persist = aiApi
+        .sendMessage(uuid, sessionId, content, list.length + 1)
+        .catch(() => undefined)
+      const { token: aiToken } = await aiApi.token(uuid, sessionId)
+      await aiApi.prompt(uuid, sessionId, aiToken, {
+        text: content,
+        model: rows.find((session) => session.id === sessionId)?.modelAlias,
+      })
+      await persist
+    },
     onSuccess: () => {
       setInput("")
       setError(null)
       void messages.refetch()
+      void agentMessages.refetch()
+      void queryClient.invalidateQueries({
+        queryKey: ["server", uuid, "ai", "sessions"],
+      })
     },
-    onError: (cause) =>
-      setError(cause instanceof Error ? cause.message : t("error.generic")),
+    onError: (cause) => {
+      setPendingPrompt("")
+      setAwaitingReply(false)
+      setError(cause instanceof Error ? cause.message : t("error.generic"))
+    },
   })
 
   const removeSession = useMutation({
@@ -181,6 +310,8 @@ export function ServerAiPage() {
     if (!content || !sessionId || send.isPending) {
       return
     }
+    setPendingPrompt(content)
+    setAwaitingReply(true)
     send.mutate(content)
   }
 
@@ -274,7 +405,7 @@ export function ServerAiPage() {
           <div className="flex h-full items-center justify-center p-4">
             <EmptyState title={t("server.ai.empty")} />
           </div>
-        ) : messages.isError ? (
+        ) : messages.isError && agentList.length === 0 ? (
           <div className="flex h-full items-center justify-center p-4">
             <ErrorState
               message={
@@ -338,6 +469,23 @@ export function ServerAiPage() {
                       </MessageScrollerItem>
                     )
                   })}
+                  {awaitingReply && (
+                    <MessageScrollerItem messageId="awaiting-reply">
+                      <Message align="start">
+                        <MessageAvatar>
+                          <BotIcon className="size-4" />
+                        </MessageAvatar>
+                        <MessageContent>
+                          <Bubble align="start" variant="muted">
+                            <BubbleContent className="flex items-center gap-2 text-muted-foreground">
+                              <Spinner />
+                              {t("server.ai.thinking")}
+                            </BubbleContent>
+                          </Bubble>
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  )}
                 </MessageScrollerContent>
               </MessageScrollerViewport>
               <MessageScrollerButton />
