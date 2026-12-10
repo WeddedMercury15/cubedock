@@ -1235,7 +1235,8 @@
       "metrics": "资源监控",
       "metricsHint": "最近 6 小时 CPU 与内存使用趋势。",
       "metricsUnavailable": "暂时无法加载监控数据。",
-      "openMetrics": "查看监控"
+      "openMetrics": "查看监控",
+      "customPlan": "自定义配置"
     },
     "console": {
       "title": "控制台",

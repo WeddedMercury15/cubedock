@@ -2,7 +2,13 @@ import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "@tanstack/react-router"
 import type { EChartsOption } from "echarts"
-import { ActivityIcon, CalendarIcon, CpuIcon, HardDriveIcon, MemoryStickIcon } from "lucide-react"
+import {
+  ActivityIcon,
+  CalendarIcon,
+  CpuIcon,
+  HardDriveIcon,
+  MemoryStickIcon,
+} from "lucide-react"
 
 import { EChart } from "@/components/echart"
 import { ErrorState, LoadingState } from "@/components/page-state"
@@ -41,6 +47,13 @@ export function ServerOverviewPage() {
   }
 
   const server = query.data
+  const subscription = server.subscription
+  const subscriptionExpiresAt =
+    subscription?.currentPeriodEnd ?? server.subscriptionSummary?.expiresAt
+  const planName =
+    subscription?.plan?.name ??
+    server.planName ??
+    server.subscriptionSummary?.planName
 
   return (
     <div className="flex flex-col gap-4">
@@ -69,7 +82,7 @@ export function ServerOverviewPage() {
               {t("server.overview.expires")}
             </CardDescription>
             <CardTitle className="text-base">
-              {formatDate(server.subscriptionSummary?.expiresAt)}
+              {formatDate(subscriptionExpiresAt)}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -91,9 +104,7 @@ export function ServerOverviewPage() {
               {t("servers.plan")}
             </CardDescription>
             <CardTitle className="truncate text-base">
-              {server.planName ??
-                server.subscriptionSummary?.planName ??
-                t("servers.noPlan")}
+              {planName ?? t("server.overview.customPlan")}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -193,7 +204,8 @@ function OverviewMetricsCharts({
         ),
         "#3b82f6",
         (value) => `${value.toFixed(1)}%`,
-        100
+        100,
+        (value) => `${Math.round(value)}%`
       ),
       memory: miniOption(
         points.map(
@@ -201,7 +213,9 @@ function OverviewMetricsCharts({
             [new Date(point.t).getTime(), point.memoryBytes] as [number, number]
         ),
         "#10b981",
-        (value) => formatBytes(value)
+        formatBytes,
+        undefined,
+        formatBytes
       ),
     }
   }, [cpuAllocation, metrics.data])
@@ -251,7 +265,8 @@ function miniOption(
   data: [number, number][],
   color: string,
   formatValue: (value: number) => string,
-  max?: number
+  max?: number,
+  formatAxis?: (value: number) => string
 ): EChartsOption {
   return {
     animation: false,
@@ -270,7 +285,12 @@ function miniOption(
       type: "value",
       min: 0,
       max,
-      axisLabel: { color: "#94a3b8", fontSize: 9 },
+      axisLabel: {
+        color: "#94a3b8",
+        fontSize: 9,
+        formatter: (value: number) =>
+          formatAxis ? formatAxis(value) : formatValue(value),
+      },
       splitLine: { lineStyle: { color: "rgba(148,163,184,0.15)" } },
     },
     series: [

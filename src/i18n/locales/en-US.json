@@ -1235,7 +1235,8 @@
       "metrics": "Resource metrics",
       "metricsHint": "CPU and memory usage over the last 6 hours.",
       "metricsUnavailable": "Monitoring data is unavailable right now.",
-      "openMetrics": "View metrics"
+      "openMetrics": "View metrics",
+      "customPlan": "Custom configuration"
     },
     "console": {
       "title": "Console",

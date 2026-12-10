@@ -517,6 +517,16 @@ export type ServerDetail = ServerSummary & {
   startup?: string
   template?: string
   gameSlug?: string
+  subscription?: {
+    id?: string
+    status?: string
+    billingCycle?: string
+    currentPeriodEnd?: string
+    plan?: {
+      id?: string
+      name?: string
+    }
+  }
 }
 
 export type ServerListResponse = {
