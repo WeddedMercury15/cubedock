@@ -19,11 +19,13 @@ function normalizeEntry(raw: RawEntry): RemoteFile {
     isDir,
     size: Number(raw.size ?? 0),
     modified:
-      typeof raw.modified === "string"
-        ? raw.modified
-        : typeof raw.modifiedAt === "string"
-          ? raw.modifiedAt
-          : undefined,
+      typeof raw.modTime === "string"
+        ? raw.modTime
+        : typeof raw.modified === "string"
+          ? raw.modified
+          : typeof raw.modifiedAt === "string"
+            ? raw.modifiedAt
+            : undefined,
   }
 }
 
@@ -41,16 +43,15 @@ export function parentPath(path: string) {
 export const filesApi = {
   list: async (uuid: string, path: string) => {
     const data = await agentRequest<unknown>(uuid, "/files/list", {
-      query: { path },
+      query: { path, limit: 1000, offset: 0 },
     })
 
+    const payload = (data ?? {}) as Record<string, unknown>
     const raw = Array.isArray(data)
       ? data
-      : (((data ?? {}) as Record<string, unknown>).entries ??
-        ((data ?? {}) as Record<string, unknown>).files ??
-        [])
+      : (payload.files ?? payload.results ?? payload.entries ?? payload.data)
 
-    return (raw as RawEntry[]).map(normalizeEntry)
+    return (Array.isArray(raw) ? (raw as RawEntry[]) : []).map(normalizeEntry)
   },
   read: async (uuid: string, path: string) => {
     const data = await agentRequest<Record<string, unknown> | string>(

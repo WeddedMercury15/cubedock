@@ -3,7 +3,6 @@ import { serversApi } from "./servers"
 
 type CachedToken = {
   token: string
-  baseUrl?: string
   expiresAt: number
 }
 
@@ -19,7 +18,6 @@ async function getToken(uuid: string, force = false): Promise<CachedToken> {
   const parsed = data.expiresAt ? Date.parse(data.expiresAt) : Number.NaN
   const entries: CachedToken = {
     token: data.token,
-    baseUrl: data.agentBaseUrl,
     expiresAt: Number.isNaN(parsed)
       ? Date.now() + (data.ttlSeconds ?? 300) * 1000
       : parsed,
@@ -34,15 +32,14 @@ export async function agentToken(uuid: string) {
 }
 
 function buildUrl(
-  baseUrl: string | undefined,
   uuid: string,
   path: string,
   query?: Record<string, string | number | boolean | null | undefined>
 ) {
-  const root =
-    baseUrl?.trim().replace(/\/+$/, "") ||
-    `/server/${encodeURIComponent(uuid)}/api`
-  const url = new URL(root + path, window.location.origin)
+  const url = new URL(
+    `/server/${encodeURIComponent(uuid)}/api${path}`,
+    window.location.origin
+  )
 
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -90,7 +87,7 @@ export async function agentFetch(
   options: AgentRequestOptions = {}
 ) {
   const send = async (force: boolean) => {
-    const { token, baseUrl } = await getToken(uuid, force)
+    const { token } = await getToken(uuid, force)
     const {
       method = "GET",
       body,
@@ -101,7 +98,7 @@ export async function agentFetch(
     } = options
     const isForm = body instanceof FormData
 
-    return fetch(buildUrl(baseUrl, uuid, path, query), {
+    return fetch(buildUrl(uuid, path, query), {
       method,
       headers: {
         Accept: "application/json",
