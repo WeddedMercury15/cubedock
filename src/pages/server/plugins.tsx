@@ -79,6 +79,29 @@ function pluginKey(item: PluginCatalogItem) {
   return `${item.source}:${item.slug}`
 }
 
+const SOURCE_LABELS: Record<string, string> = {
+  curseforge: "CurseForge",
+  hangar: "Hangar",
+  modrinth: "Modrinth",
+  spig: "SpigotMC",
+  spiget: "SpigotMC",
+  spigot: "SpigotMC",
+  thunderstore: "Thunderstore",
+  poggit: "Poggit",
+  lip: "LeviLamina (lip)",
+  umod: "uMod",
+  ficsit: "ficsit.app",
+  modio: "mod.io",
+  factorio: "Factorio Mod Portal",
+  workshop: "Steam Workshop",
+  github: "GitHub",
+  manual: "Manual",
+}
+
+function sourceLabel(source: string) {
+  return SOURCE_LABELS[source.toLowerCase()] ?? source
+}
+
 function PaginationBar({
   page,
   pageSize,
@@ -587,63 +610,65 @@ export function ServerPluginsPage() {
                       return (
                         <div
                           key={`${item.source}:${item.id}`}
-                          className="flex gap-3 rounded-lg border p-3"
+                          className="flex h-full flex-col gap-3 rounded-xl border p-4"
                         >
-                          <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
-                            {item.iconUrl ? (
-                              <img
-                                src={item.iconUrl}
-                                alt=""
-                                className="size-full object-cover"
-                              />
-                            ) : (
-                              <PuzzleIcon className="size-5" />
-                            )}
-                          </div>
-                          <div className="flex min-w-0 flex-1 flex-col gap-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate font-medium">
+                          <div className="flex items-start gap-3">
+                            <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                              {item.iconUrl ? (
+                                <img
+                                  src={item.iconUrl}
+                                  alt=""
+                                  className="size-full object-cover"
+                                />
+                              ) : (
+                                <PuzzleIcon className="size-5" />
+                              )}
+                            </div>
+                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                              <span className="truncate text-sm font-medium">
                                 {displayName(item)}
                               </span>
                               {displaySubName(item) && (
-                                <span className="truncate text-[11px] text-muted-foreground">
+                                <span className="truncate text-xs text-muted-foreground">
                                   {displaySubName(item)}
                                 </span>
                               )}
-                              <Badge variant="outline">{item.source}</Badge>
-                              {compatibilityLabel && (
-                                <Badge
-                                  variant={
-                                    item.compatibility === "incompatible"
-                                      ? "destructive"
-                                      : item.compatibility === "compatible"
-                                        ? "secondary"
-                                        : "outline"
-                                  }
-                                >
-                                  {t(compatibilityLabel)}
-                                </Badge>
-                              )}
                             </div>
-                            <p className="line-clamp-2 text-xs text-muted-foreground">
-                              {displayDescription(item)}
-                            </p>
-                            <div className="flex items-center gap-2">
-                              {item.version && (
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  {item.version}
-                                </span>
-                              )}
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="ml-auto"
-                                onClick={() => setInstalling(item)}
+                            <Badge variant="outline" className="shrink-0">
+                              {sourceLabel(item.source)}
+                            </Badge>
+                          </div>
+                          <p className="line-clamp-2 min-h-8 text-xs leading-4 text-muted-foreground">
+                            {displayDescription(item)}
+                          </p>
+                          <div className="mt-auto flex items-center gap-2 border-t pt-3">
+                            {compatibilityLabel && (
+                              <Badge
+                                variant={
+                                  item.compatibility === "incompatible"
+                                    ? "destructive"
+                                    : item.compatibility === "compatible"
+                                      ? "secondary"
+                                      : "outline"
+                                }
                               >
-                                <DownloadIcon />
-                                {t("server.plugins.install")}
-                              </Button>
-                            </div>
+                                {t(compatibilityLabel)}
+                              </Badge>
+                            )}
+                            {item.version && (
+                              <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">
+                                {item.version}
+                              </span>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="ml-auto shrink-0"
+                              onClick={() => setInstalling(item)}
+                            >
+                              <DownloadIcon />
+                              {t("server.plugins.install")}
+                            </Button>
                           </div>
                         </div>
                       )
