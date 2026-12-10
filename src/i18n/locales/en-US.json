@@ -1792,6 +1792,7 @@
       "description": "Handle installation, configuration and troubleshooting in natural language.",
       "newSession": "New session",
       "sessions": "Sessions",
+      "defaultSessionName": "New chat",
       "selectSession": "Select a session",
       "empty": "No AI sessions yet. Create one to get started.",
       "emptyMessages": "Send a message to start the conversation.",

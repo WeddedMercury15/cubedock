@@ -1792,6 +1792,7 @@
       "description": "用自然语言处理安装、配置与排障。",
       "newSession": "新建会话",
       "sessions": "会话",
+      "defaultSessionName": "新会话",
       "selectSession": "选择会话",
       "empty": "还没有 AI 会话，点击「新建会话」开始。",
       "emptyMessages": "发送一条消息开始对话。",

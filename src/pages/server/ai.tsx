@@ -137,11 +137,16 @@ export function ServerAiPage() {
   })
 
   const rows = sessions.data?.results ?? []
+  const labelForSession = (session: (typeof rows)[number]) =>
+    session.title?.trim() ||
+    session.summary?.trim() ||
+    t("server.ai.defaultSessionName")
   const sessionItems = rows.map((session) => ({
     value: session.id,
-    label: session.title ?? session.summary ?? session.id.slice(0, 8),
+    label: labelForSession(session),
   }))
   const currentSession = rows.find((session) => session.id === sessionId)
+  const currentLabel = currentSession ? labelForSession(currentSession) : ""
 
   useEffect(() => {
     if (!sessionId && rows.length > 0) {
@@ -404,10 +409,9 @@ export function ServerAiPage() {
             ) : (
               <div className="flex flex-col gap-0.5">
                 {rows.map((session) => {
-                  const label =
-                    session.title ?? session.summary ?? session.id.slice(0, 8)
+                  const label = labelForSession(session)
                   const secondary =
-                    session.summary && session.summary !== label
+                    session.summary?.trim() && session.summary.trim() !== label
                       ? session.summary
                       : session.updatedAt
                         ? formatDateTime(session.updatedAt)
@@ -452,12 +456,10 @@ export function ServerAiPage() {
           <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2">
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-medium">
-                {currentSession?.title ??
-                  currentSession?.summary ??
-                  t("server.ai.title")}
+                {currentSession ? currentLabel : t("server.ai.title")}
               </span>
               {currentSession?.summary &&
-                currentSession.summary !== currentSession.title && (
+                currentSession.summary.trim() !== currentLabel && (
                   <span className="truncate text-xs text-muted-foreground">
                     {currentSession.summary}
                   </span>
