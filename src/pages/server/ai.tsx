@@ -15,6 +15,8 @@ import {
   Undo2Icon,
   UserIcon,
 } from "lucide-react"
+import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -453,10 +455,20 @@ export function ServerAiPage() {
                           <MessageContent>
                             <Bubble
                               align={isUser ? "end" : "start"}
-                              variant={isUser ? "default" : "muted"}
+                              variant={isUser ? "default" : "ghost"}
                             >
-                              <BubbleContent className="whitespace-pre-wrap">
-                                {text}
+                              <BubbleContent
+                                className={isUser ? "whitespace-pre-wrap" : ""}
+                              >
+                                {isUser ? (
+                                  text
+                                ) : (
+                                  <div className="markdown gap-2 text-sm leading-6">
+                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                      {text}
+                                    </ReactMarkdown>
+                                  </div>
+                                )}
                               </BubbleContent>
                             </Bubble>
                             {message.createdAt && (
