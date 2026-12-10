@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Switch } from "@/components/ui/switch"
 import { useServer } from "@/hooks/use-server"
+import { useSite } from "@/hooks/use-site"
 import { useI18n } from "@/i18n"
 import { serversApi } from "@/lib/api/servers"
 import type { PowerAction } from "@/lib/api/types"
@@ -62,6 +63,7 @@ function readExpertMode() {
 
 export function ServerLayout() {
   const { t } = useI18n()
+  const { panelName } = useSite()
   const params = useParams({ strict: false }) as { uuid?: string }
   const uuid = params.uuid ?? ""
   const query = useServer(uuid)
@@ -260,6 +262,25 @@ export function ServerLayout() {
     <SidebarProvider>
       <Sidebar variant="inset" collapsible="icon">
         <SidebarHeader className="gap-3">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" render={<Link to="/" />}>
+                <img
+                  src="/brand/logo.png"
+                  alt=""
+                  className="size-7 rounded-[7px] object-cover"
+                />
+                <div className="flex flex-col gap-0.5 leading-none">
+                  <span className="font-heading text-sm font-semibold">
+                    {panelName}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("common.servers")}
+                  </span>
+                </div>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
           <Link
             to="/servers"
             className="flex items-center gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"

@@ -1,6 +1,7 @@
 import { appendFileSync } from "node:fs"
 import { resolve } from "node:path"
 import type { IncomingMessage } from "node:http"
+import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig, type ProxyOptions } from "vite"
@@ -27,6 +28,24 @@ type LooseProxy = {
   on: (event: string, listener: (...args: any[]) => void) => void
 }
 
+function decodeBody(chunks: Buffer[], encoding?: string) {
+  const buffer = Buffer.concat(chunks)
+  try {
+    if (encoding?.includes("gzip")) {
+      return gunzipSync(buffer).toString("utf8")
+    }
+    if (encoding?.includes("br")) {
+      return brotliDecompressSync(buffer).toString("utf8")
+    }
+    if (encoding?.includes("deflate")) {
+      return inflateSync(buffer).toString("utf8")
+    }
+  } catch {
+    // fall through to raw body
+  }
+  return buffer.toString("utf8")
+}
+
 function logResponse(
   proxy: LooseProxy,
   matcher: (url: string) => boolean,
@@ -37,13 +56,17 @@ function logResponse(
     if (!matcher(url)) {
       return
     }
-    let body = ""
+    const chunks: Buffer[] = []
     response.on("data", (chunk: Buffer) => {
-      body += chunk.toString()
+      chunks.push(chunk)
     })
     response.on("end", () => {
       try {
-        handler(body, response, url)
+        handler(
+          decodeBody(chunks, response.headers["content-encoding"]),
+          response,
+          url
+        )
       } catch {
         // ignore diagnostics failures
       }
