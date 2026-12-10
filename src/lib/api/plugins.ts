@@ -3,6 +3,7 @@ import type {
   PluginCatalogItem,
   PluginCatalogResponse,
   PluginInstallListResponse,
+  PluginTranslationResponse,
   PluginUpdatesResponse,
 } from "./types"
 
@@ -29,6 +30,16 @@ export const pluginsApi = {
       `/api/client/servers/${encodeURIComponent(uuid)}/plugins/catalog/`,
       { query: { limit: 24, offset: 0, ...query } }
     ),
+  translate: (
+    items: { id: string; text: string }[],
+    kind: "name" | "description",
+    target = "zh-hans"
+  ) =>
+    api.post<PluginTranslationResponse>("/api/client/plugins/translate/", {
+      items,
+      target,
+      kind,
+    }),
   install: (
     uuid: string,
     item: PluginCatalogItem,

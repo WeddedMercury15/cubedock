@@ -382,6 +382,11 @@ export type PluginCatalogResponse = {
   totals?: Record<string, number>
 }
 
+export type PluginTranslationResponse = {
+  enabled: boolean
+  items: { id: string; text: string }[]
+}
+
 export type PluginInstall = {
   id: string
   pluginName?: string

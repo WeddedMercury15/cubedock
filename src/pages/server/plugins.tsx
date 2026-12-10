@@ -71,6 +71,14 @@ const COMPATIBILITY_LABEL = {
 const MARKET_PAGE_SIZES = [12, 24, 48]
 const INSTALLED_PAGE_SIZES = [10, 20, 50]
 
+function containsChinese(value: string) {
+  return /[\u4e00-\u9fff]/.test(value)
+}
+
+function pluginKey(item: PluginCatalogItem) {
+  return `${item.source}:${item.slug}`
+}
+
 function PaginationBar({
   page,
   pageSize,
@@ -146,7 +154,8 @@ function PaginationBar({
 }
 
 export function ServerPluginsPage() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
+  const isZh = language === "zh-CN"
   const params = useParams({ strict: false }) as { uuid?: string }
   const uuid = params.uuid ?? ""
   const queryClient = useQueryClient()
@@ -162,6 +171,12 @@ export function ServerPluginsPage() {
   const [removing, setRemoving] = useState<PluginInstall | null>(null)
   const [installing, setInstalling] = useState<PluginCatalogItem | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [nameTranslations, setNameTranslations] = useState<
+    Record<string, string>
+  >({})
+  const [descriptionTranslations, setDescriptionTranslations] = useState<
+    Record<string, string>
+  >({})
 
   const installed = useQuery({
     queryKey: ["server", uuid, "plugins", installedPage, installedPageSize],
@@ -222,6 +237,118 @@ export function ServerPluginsPage() {
       setMarketPage(marketPages)
     }
   }, [marketPage, marketPages])
+
+  useEffect(() => {
+    if (!isZh) {
+      return
+    }
+    const pending = items.flatMap((item) => {
+      const name = (item.name ?? "").trim()
+      if (
+        !name ||
+        (item.nameZh ?? "").trim() ||
+        containsChinese(name) ||
+        nameTranslations[pluginKey(item)]
+      ) {
+        return []
+      }
+      return [{ id: pluginKey(item), text: name }]
+    })
+    if (pending.length === 0) {
+      return
+    }
+    let cancelled = false
+    void pluginsApi
+      .translate(pending, "name")
+      .then((response) => {
+        if (cancelled || !response.enabled) {
+          return
+        }
+        setNameTranslations((current) => {
+          const next = { ...current }
+          let changed = false
+          for (const entry of response.items) {
+            const text = (entry.text ?? "").trim()
+            if (text && next[entry.id] !== text) {
+              next[entry.id] = text
+              changed = true
+            }
+          }
+          return changed ? next : current
+        })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [items, isZh, nameTranslations])
+
+  useEffect(() => {
+    if (!isZh) {
+      return
+    }
+    const pending = items.flatMap((item) => {
+      const description = (item.description ?? "").trim()
+      if (
+        !description ||
+        (item.descriptionZh ?? "").trim() ||
+        containsChinese(description) ||
+        descriptionTranslations[pluginKey(item)]
+      ) {
+        return []
+      }
+      return [{ id: pluginKey(item), text: description }]
+    })
+    if (pending.length === 0) {
+      return
+    }
+    let cancelled = false
+    void pluginsApi
+      .translate(pending, "description")
+      .then((response) => {
+        if (cancelled || !response.enabled) {
+          return
+        }
+        setDescriptionTranslations((current) => {
+          const next = { ...current }
+          let changed = false
+          for (const entry of response.items) {
+            const text = (entry.text ?? "").trim()
+            if (text && next[entry.id] !== text) {
+              next[entry.id] = text
+              changed = true
+            }
+          }
+          return changed ? next : current
+        })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [items, isZh, descriptionTranslations])
+
+  const zhName = (item: PluginCatalogItem) =>
+    (item.nameZh || nameTranslations[pluginKey(item)] || "").trim()
+  const displayName = (item: PluginCatalogItem) =>
+    (isZh ? zhName(item) : "") || item.name || item.slug
+  const displaySubName = (item: PluginCatalogItem) => {
+    const zh = isZh ? zhName(item) : ""
+    return zh && item.name && item.name !== zh ? item.name : ""
+  }
+  const displayDescription = (item: PluginCatalogItem) => {
+    if (isZh) {
+      const zh = (
+        item.descriptionZh ||
+        descriptionTranslations[pluginKey(item)] ||
+        ""
+      ).trim()
+      if (zh) {
+        return zh
+      }
+    }
+    return item.description ?? ""
+  }
 
   const invalidate = () => {
     void queryClient.invalidateQueries({
@@ -476,8 +603,13 @@ export function ServerPluginsPage() {
                           <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="truncate font-medium">
-                                {item.name ?? item.nameZh ?? item.slug}
+                                {displayName(item)}
                               </span>
+                              {displaySubName(item) && (
+                                <span className="truncate text-[11px] text-muted-foreground">
+                                  {displaySubName(item)}
+                                </span>
+                              )}
                               <Badge variant="outline">{item.source}</Badge>
                               {compatibilityLabel && (
                                 <Badge
@@ -494,7 +626,7 @@ export function ServerPluginsPage() {
                               )}
                             </div>
                             <p className="line-clamp-2 text-xs text-muted-foreground">
-                              {item.description ?? item.descriptionZh ?? ""}
+                              {displayDescription(item)}
                             </p>
                             <div className="flex items-center gap-2">
                               {item.version && (
@@ -661,11 +793,7 @@ export function ServerPluginsPage() {
             <DialogTitle>{t("server.plugins.installTitle")}</DialogTitle>
             <DialogDescription>
               {t("server.plugins.installDescription", {
-                name:
-                  installing?.name ??
-                  installing?.nameZh ??
-                  installing?.slug ??
-                  "",
+                name: installing ? displayName(installing) : "",
               })}
             </DialogDescription>
           </DialogHeader>
