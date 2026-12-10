@@ -36,6 +36,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -44,10 +45,20 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
+import { Switch } from "@/components/ui/switch"
 import { useServer } from "@/hooks/use-server"
 import { useI18n } from "@/i18n"
 import { serversApi } from "@/lib/api/servers"
 import type { PowerAction } from "@/lib/api/types"
+
+function readExpertMode() {
+  try {
+    const stored = localStorage.getItem("ui")
+    return Boolean(stored ? JSON.parse(stored)?.expertMode : false)
+  } catch {
+    return false
+  }
+}
 
 export function ServerLayout() {
   const { t } = useI18n()
@@ -59,6 +70,20 @@ export function ServerLayout() {
     select: (state) => state.location.pathname,
   })
   const [copied, setCopied] = useState(false)
+  const [expertMode, setExpertMode] = useState(readExpertMode)
+  const updateExpertMode = (value: boolean) => {
+    setExpertMode(value)
+    try {
+      const stored = localStorage.getItem("ui")
+      const parsed = stored ? JSON.parse(stored) : {}
+      localStorage.setItem(
+        "ui",
+        JSON.stringify({ ...parsed, expertMode: value })
+      )
+    } catch {
+      localStorage.setItem("ui", JSON.stringify({ expertMode: value }))
+    }
+  }
   const embedded =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("embed") === "1"
@@ -104,97 +129,131 @@ export function ServerLayout() {
       label: t("common.overview"),
       icon: LayoutDashboardIcon,
       active: pathname === `/server/${uuid}`,
+      group: "daily",
     },
     {
       to: `/server/${uuid}/ai`,
       label: t("server.tabs.ai"),
       icon: BotIcon,
       active: pathname.startsWith(`/server/${uuid}/ai`),
+      group: "daily",
     },
     {
       to: `/server/${uuid}/console`,
       label: t("server.tabs.console"),
       icon: TerminalIcon,
       active: pathname.startsWith(`/server/${uuid}/console`),
+      group: "daily",
     },
     {
       to: `/server/${uuid}/files`,
       label: t("server.tabs.files"),
       icon: FileIcon,
       active: pathname.startsWith(`/server/${uuid}/files`),
+      group: "daily",
     },
     {
       to: `/server/${uuid}/plugins`,
       label: t("server.tabs.plugins"),
       icon: PuzzleIcon,
       active: pathname.startsWith(`/server/${uuid}/plugins`),
+      group: "daily",
     },
     {
       to: `/server/${uuid}/mgmt-panels`,
       label: t("server.tabs.mgmtPanels"),
       icon: AppWindowIcon,
       active: pathname.startsWith(`/server/${uuid}/mgmt-panels`),
+      group: "daily",
     },
     {
       to: `/server/${uuid}/backups`,
       label: t("server.tabs.backups"),
       icon: ArchiveIcon,
       active: pathname.startsWith(`/server/${uuid}/backups`),
-    },
-    {
-      to: `/server/${uuid}/subusers`,
-      label: t("server.tabs.subusers"),
-      icon: UsersIcon,
-      active: pathname.startsWith(`/server/${uuid}/subusers`),
+      group: "daily",
     },
     {
       to: `/server/${uuid}/settings`,
       label: t("server.tabs.settings"),
       icon: SettingsIcon,
       active: pathname.startsWith(`/server/${uuid}/settings`),
+      group: "daily",
     },
     {
       to: `/server/${uuid}/databases`,
       label: t("server.tabs.databases"),
       icon: DatabaseIcon,
       active: pathname.startsWith(`/server/${uuid}/databases`),
+      group: "data",
     },
     {
       to: `/server/${uuid}/snapshots`,
       label: t("server.tabs.snapshots"),
       icon: HistoryIcon,
       active: pathname.startsWith(`/server/${uuid}/snapshots`),
+      group: "data",
+    },
+    {
+      to: `/server/${uuid}/subusers`,
+      label: t("server.tabs.subusers"),
+      icon: UsersIcon,
+      active: pathname.startsWith(`/server/${uuid}/subusers`),
+      group: "ops",
     },
     {
       to: `/server/${uuid}/network`,
       label: t("server.tabs.network"),
       icon: NetworkIcon,
       active: pathname.startsWith(`/server/${uuid}/network`),
+      group: "ops",
     },
     {
       to: `/server/${uuid}/schedules`,
       label: t("server.tabs.schedules"),
       icon: CalendarClockIcon,
       active: pathname.startsWith(`/server/${uuid}/schedules`),
+      group: "ops",
     },
     {
       to: `/server/${uuid}/startup`,
       label: t("server.tabs.startup"),
       icon: SlidersHorizontalIcon,
       active: pathname.startsWith(`/server/${uuid}/startup`),
+      group: "ops",
     },
     {
       to: `/server/${uuid}/activity`,
       label: t("server.tabs.activity"),
       icon: ActivityIcon,
       active: pathname.startsWith(`/server/${uuid}/activity`),
+      group: "ops",
     },
     {
       to: `/server/${uuid}/metrics`,
       label: t("server.tabs.metrics"),
       icon: LineChartIcon,
       active: pathname.startsWith(`/server/${uuid}/metrics`),
+      group: "ops",
     },
+  ]
+
+  const groups: { key: string; label?: string; items: typeof items }[] = [
+    { key: "daily", items: items.filter((item) => item.group === "daily") },
+    ...(expertMode
+      ? [
+          {
+            key: "data",
+            label: t("server.navGroups.data"),
+            items: items.filter((item) => item.group === "data"),
+          },
+          {
+            key: "ops",
+            label: t("server.navGroups.ops"),
+            items: items.filter((item) => item.group === "ops"),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -216,26 +275,46 @@ export function ServerLayout() {
           </div>
         </SidebarHeader>
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {items.map((item) => (
-                  <SidebarMenuItem key={item.to}>
-                    <SidebarMenuButton
-                      isActive={item.active}
-                      tooltip={item.label}
-                      render={<Link to={item.to} />}
-                    >
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          {groups.map((group) => (
+            <SidebarGroup key={group.key}>
+              {group.label && (
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              )}
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {group.items.map((item) => (
+                    <SidebarMenuItem key={item.to}>
+                      <SidebarMenuButton
+                        isActive={item.active}
+                        tooltip={item.label}
+                        render={<Link to={item.to} />}
+                      >
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
         </SidebarContent>
         <SidebarFooter className="group-data-[collapsible=icon]:hidden">
+          <div className="flex items-center justify-between gap-2 px-2">
+            <span
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              title={t("server.expertModeHint")}
+            >
+              <SlidersHorizontalIcon className="size-3.5" />
+              {t("server.expertMode")}
+            </span>
+            <Switch
+              size="sm"
+              checked={expertMode}
+              aria-label={t("server.expertMode")}
+              onCheckedChange={(checked) => updateExpertMode(Boolean(checked))}
+            />
+          </div>
           {address && (
             <Button
               variant="outline"

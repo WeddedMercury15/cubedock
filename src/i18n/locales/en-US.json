@@ -1212,6 +1212,12 @@
       "settings": "Settings"
     },
     "back": "Back to servers",
+    "expertMode": "Expert mode",
+    "expertModeHint": "Show advanced sections such as databases, network and schedules",
+    "navGroups": {
+      "data": "Data",
+      "ops": "Operations"
+    },
     "power": {
       "start": "Start",
       "stop": "Stop",

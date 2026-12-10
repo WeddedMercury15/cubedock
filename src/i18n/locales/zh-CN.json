@@ -1212,6 +1212,12 @@
       "settings": "设置"
     },
     "back": "返回服务器列表",
+    "expertMode": "专家模式",
+    "expertModeHint": "显示数据库、网络、计划任务等高级入口",
+    "navGroups": {
+      "data": "数据",
+      "ops": "运维"
+    },
     "power": {
       "start": "启动",
       "stop": "停止",
