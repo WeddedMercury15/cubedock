@@ -6,7 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 import { useIsMobile } from "@/hooks/use-mobile"
-import { springSnappy } from "@/lib/motion"
+import { springGentle } from "@/lib/motion"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
@@ -524,7 +524,7 @@ function SidebarMenuButton({
                 layoutId="sidebar-active-highlight"
                 aria-hidden="true"
                 className="absolute inset-0 -z-10 rounded-md bg-sidebar-accent"
-                transition={reduceMotion ? { duration: 0 } : springSnappy}
+                transition={reduceMotion ? { duration: 0 } : springGentle}
               />
             )}
             {children}
