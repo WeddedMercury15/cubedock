@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { motion, useReducedMotion } from "motion/react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, Outlet, useRouterState } from "@tanstack/react-router"
 import {
@@ -44,6 +45,7 @@ import { useI18n } from "@/i18n"
 import { accountApi } from "@/lib/api/account"
 import { announcementsApi } from "@/lib/api/announcements"
 import { formatDateTime } from "@/lib/format"
+import { springGentle } from "@/lib/motion"
 import { useAuthStore } from "@/stores/auth"
 
 export function AppLayout() {
@@ -53,6 +55,7 @@ export function AppLayout() {
   const user = useAuthStore((state) => state.user)
   const loadUser = useAuthStore((state) => state.loadUser)
   const bootstrapped = useRef(false)
+  const reduceMotion = useReducedMotion()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
 
   useEffect(() => {
@@ -165,7 +168,14 @@ export function AppLayout() {
           </div>
         </header>
         <main className="flex-1 p-4 md:p-6">
-          <Outlet />
+          <motion.div
+            key={pathname}
+            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reduceMotion ? { duration: 0 } : springGentle}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </SidebarInset>
     </SidebarProvider>

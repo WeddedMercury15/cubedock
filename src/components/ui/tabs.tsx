@@ -1,8 +1,11 @@
 "use client"
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
+import { motion, useReducedMotion } from "motion/react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
+
+import { springGentle } from "@/lib/motion"
 
 function Tabs({
   className,
@@ -68,13 +71,26 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
   )
 }
 
-function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
+function TabsContent({
+  className,
+  children,
+  ...props
+}: TabsPrimitive.Panel.Props) {
+  const reduceMotion = useReducedMotion()
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-content"
       className={cn("flex-1 text-sm outline-none", className)}
       {...props}
-    />
+    >
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduceMotion ? { duration: 0 } : springGentle}
+      >
+        {children}
+      </motion.div>
+    </TabsPrimitive.Panel>
   )
 }
 
