@@ -45,7 +45,7 @@ import { useI18n } from "@/i18n"
 import { accountApi } from "@/lib/api/account"
 import { announcementsApi } from "@/lib/api/announcements"
 import { formatDateTime } from "@/lib/format"
-import { springGentle } from "@/lib/motion"
+import { enterMotion } from "@/lib/motion"
 import { useAuthStore } from "@/stores/auth"
 
 export function AppLayout() {
@@ -168,12 +168,7 @@ export function AppLayout() {
           </div>
         </header>
         <main className="flex-1 p-4 md:p-6">
-          <motion.div
-            key={pathname}
-            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={reduceMotion ? { duration: 0 } : springGentle}
-          >
+          <motion.div key={pathname} {...enterMotion(Boolean(reduceMotion))}>
             <Outlet />
           </motion.div>
         </main>

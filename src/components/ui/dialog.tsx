@@ -7,7 +7,7 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
-import { springSnappy } from "@/lib/motion"
+import { enterMotion } from "@/lib/motion"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -61,12 +61,7 @@ function DialogContent({
         )}
         {...props}
       >
-        <motion.div
-          className="grid gap-4"
-          initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={reduceMotion ? { duration: 0 } : springSnappy}
-        >
+        <motion.div className="grid gap-4" {...enterMotion(Boolean(reduceMotion), 0.96)}>
           {children}
         </motion.div>
         {showCloseButton && (

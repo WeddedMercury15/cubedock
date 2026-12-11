@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "motion/react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
-import { springGentle } from "@/lib/motion"
+import { enterMotion } from "@/lib/motion"
 
 function Tabs({
   className,
@@ -83,11 +83,7 @@ function TabsContent({
       className={cn("flex-1 text-sm outline-none", className)}
       {...props}
     >
-      <motion.div
-        initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={reduceMotion ? { duration: 0 } : springGentle}
-      >
+      <motion.div {...enterMotion(Boolean(reduceMotion))}>
         {children}
       </motion.div>
     </TabsPrimitive.Panel>

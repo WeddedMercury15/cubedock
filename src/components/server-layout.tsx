@@ -52,7 +52,7 @@ import { useSite } from "@/hooks/use-site"
 import { useI18n } from "@/i18n"
 import { serversApi } from "@/lib/api/servers"
 import type { PowerAction } from "@/lib/api/types"
-import { springGentle } from "@/lib/motion"
+import { enterMotion } from "@/lib/motion"
 
 function readExpertMode() {
   try {
@@ -407,12 +407,7 @@ export function ServerLayout() {
           </div>
         )}
         <main className="flex-1 p-4 md:p-6">
-          <motion.div
-            key={pathname}
-            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={reduceMotion ? { duration: 0 } : springGentle}
-          >
+          <motion.div key={pathname} {...enterMotion(Boolean(reduceMotion))}>
             <Outlet />
           </motion.div>
         </main>
