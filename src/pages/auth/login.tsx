@@ -208,9 +208,17 @@ function OAuthProviderButtons({ redirectTarget }: { redirectTarget: string }) {
     staleTime: 300_000,
   })
 
-  const visible = (providers.data?.providers ?? []).filter(
-    (provider) => provider.provider !== "devmock"
-  )
+  const visible = (providers.data?.providers ?? [])
+    .filter((provider) => provider.provider !== "devmock")
+    .sort((a, b) => {
+      const order = (provider: OAuthProvider) =>
+        provider.provider === "wechat"
+          ? 0
+          : provider.provider === "qq"
+            ? 1
+            : 2
+      return order(a) - order(b)
+    })
 
   if (visible.length === 0) {
     return null
@@ -281,7 +289,7 @@ function OAuthProviderButtons({ redirectTarget }: { redirectTarget: string }) {
         </span>
         <span className="h-px flex-1 bg-border" />
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {visible.map((provider) => (
           <Button
             key={provider.provider}
