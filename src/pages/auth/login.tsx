@@ -1,4 +1,8 @@
 import { useMemo, useState } from "react"
+import {
+  SiQq,
+  SiWechat,
+} from "@icons-pack/react-simple-icons"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
@@ -226,6 +230,16 @@ function OAuthProviderButtons({ redirectTarget }: { redirectTarget: string }) {
       : provider.displayName || provider.provider
   }
 
+  function providerIcon(provider: OAuthProvider) {
+    if (provider.provider === "qq") {
+      return <SiQq data-icon="inline-start" />
+    }
+    if (provider.provider === "wechat") {
+      return <SiWechat data-icon="inline-start" />
+    }
+    return null
+  }
+
   async function start(provider: OAuthProvider) {
     if (busy) {
       return
@@ -277,7 +291,11 @@ function OAuthProviderButtons({ redirectTarget }: { redirectTarget: string }) {
             disabled={Boolean(busy)}
             onClick={() => void start(provider)}
           >
-            {busy === provider.provider && <Spinner data-icon="inline-start" />}
+            {busy === provider.provider ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              providerIcon(provider)
+            )}
             {label(provider)}
           </Button>
         ))}
