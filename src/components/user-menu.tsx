@@ -1,5 +1,14 @@
 import { useNavigate } from "@tanstack/react-router"
-import { LayoutDashboardIcon, LogOutIcon, UserIcon } from "lucide-react"
+import {
+  LanguagesIcon,
+  LayoutDashboardIcon,
+  LogOutIcon,
+  MonitorIcon,
+  MoonIcon,
+  SunIcon,
+  SunMoonIcon,
+  UserIcon,
+} from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -9,18 +18,36 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useI18n } from "@/i18n"
+import { useTheme } from "@/components/theme-provider"
+import { useI18n, type Language } from "@/i18n"
 import { useAuthStore } from "@/stores/auth"
 
+const languages: { value: Language; label: string }[] = [
+  { value: "zh-CN", label: "简体中文" },
+  { value: "en-US", label: "English" },
+]
+
 export function UserMenu() {
-  const { t } = useI18n()
+  const { language, setLanguage, t } = useI18n()
+  const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
   const name = user?.username || "U"
+
+  const themes = [
+    { value: "light", label: t("common.themeLight"), icon: SunIcon },
+    { value: "dark", label: t("common.themeDark"), icon: MoonIcon },
+    { value: "system", label: t("common.themeSystem"), icon: MonitorIcon },
+  ] as const
 
   return (
     <DropdownMenu>
@@ -35,7 +62,7 @@ export function UserMenu() {
           {name}
         </span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-44">
+      <DropdownMenuContent align="end" className="min-w-48">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{user?.username}</DropdownMenuLabel>
           <DropdownMenuItem onClick={() => void navigate({ to: "/account" })}>
@@ -46,6 +73,54 @@ export function UserMenu() {
             <LayoutDashboardIcon />
             {t("common.servers")}
           </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <LanguagesIcon />
+              {t("common.language")}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup
+                value={language}
+                onValueChange={(value) => setLanguage(value as Language)}
+              >
+                {languages.map((option) => (
+                  <DropdownMenuRadioItem
+                    key={option.value}
+                    value={option.value}
+                  >
+                    {option.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <SunMoonIcon />
+              {t("common.theme")}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup
+                value={theme}
+                onValueChange={(value) =>
+                  setTheme(value as (typeof themes)[number]["value"])
+                }
+              >
+                {themes.map((option) => (
+                  <DropdownMenuRadioItem
+                    key={option.value}
+                    value={option.value}
+                  >
+                    <option.icon />
+                    {option.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem

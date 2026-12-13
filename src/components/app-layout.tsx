@@ -11,8 +11,6 @@ import {
   UserIcon,
 } from "lucide-react"
 
-import { LanguageSwitcher } from "@/components/language-switcher"
-import { ThemeToggle } from "@/components/theme-toggle"
 import { UserMenu } from "@/components/user-menu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -153,8 +151,6 @@ export function AppLayout() {
           <div className="ml-auto flex items-center gap-1">
             <AnnouncementBell />
             <NotificationBell />
-            <LanguageSwitcher />
-            <ThemeToggle />
             <UserMenu />
           </div>
         </header>
