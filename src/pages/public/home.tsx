@@ -43,9 +43,9 @@ export function HomePage() {
     staleTime: 5 * 60_000,
   })
 
-  const games = catalog.data?.games.slice(0, 6) ?? []
+  const games = catalog.data?.games?.slice(0, 6) ?? []
   const plans =
-    catalog.data?.plans.filter((plan) => !plan.comingSoon).slice(0, 3) ?? []
+    catalog.data?.plans?.filter((plan) => !plan.comingSoon).slice(0, 3) ?? []
 
   const features = [
     {

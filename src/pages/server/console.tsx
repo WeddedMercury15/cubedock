@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
+import { API_BASE } from "@/lib/api/client"
 import { serversApi } from "@/lib/api/servers"
 import {
   attachTerminalTouchControls,
@@ -72,7 +73,7 @@ function getAnsiTheme(isDark: boolean) {
 }
 
 function socketUrl(uuid: string, token: string, consoleWsUrl?: string) {
-  if (window.location.origin === "https://cubedock.cn") {
+  if (API_BASE || window.location.origin === "https://cubedock.cn") {
     return `wss://console.cubedock.cn/server/${uuid}/api/console/ws`
   }
 

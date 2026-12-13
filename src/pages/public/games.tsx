@@ -87,7 +87,7 @@ export function GamesPage() {
                       })}
                     </Badge>
                   )}
-                  {game.useCases.slice(0, 2).map((useCase) => (
+                  {game.useCases?.slice(0, 2).map((useCase) => (
                     <Badge key={useCase} variant="ghost">
                       {useCase}
                     </Badge>

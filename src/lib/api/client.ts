@@ -38,7 +38,15 @@ export class ApiError extends Error {
   }
 }
 
-const BASE_URL = import.meta.env.VITE_API_BASE ?? ""
+// Preview deployments talk to the stable API on cubedock.cn.
+const PREVIEW_API_BASE: Record<string, string> = {
+  "beta.cubedock.cn": "https://cubedock.cn",
+}
+
+export const API_BASE =
+  import.meta.env.VITE_API_BASE ??
+  PREVIEW_API_BASE[window.location.hostname] ??
+  ""
 
 let refreshPromise: Promise<Session | null> | null = null
 
@@ -55,7 +63,7 @@ export function readLanguage() {
 function buildUrl(path: string, query?: Record<string, QueryValue>) {
   const url = path.startsWith("http")
     ? new URL(path)
-    : new URL(BASE_URL + path, window.location.origin)
+    : new URL(API_BASE + path, window.location.origin)
 
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -211,6 +219,15 @@ export async function request<T>(
   const contentType = response.headers.get("content-type") ?? ""
   if (contentType.includes("application/json")) {
     return (await response.json()) as T
+  }
+
+  // A static host without an API proxy answers /api/* with index.html.
+  if (contentType.includes("text/html")) {
+    throw new ApiError(
+      response.status,
+      "接口返回了 HTML，通常是部署环境没有把 /api 代理到后端。",
+      "API_NOT_PROXIED"
+    )
   }
 
   return (await response.text()) as T
