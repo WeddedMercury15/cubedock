@@ -17,7 +17,7 @@ export function BrandMark({ name, className, compact = false }: BrandMarkProps) 
       <img
         src="/brand/logo.png"
         alt=""
-        className="size-[34px] shrink-0 rounded-[9px] object-cover"
+        className="size-7 shrink-0 object-contain"
       />
       {!compact && (
         <span className="truncate font-heading text-base font-semibold tracking-tight">

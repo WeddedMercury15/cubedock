@@ -360,21 +360,23 @@ export function ServerLayout() {
 
   return (
     <SidebarProvider>
-      <Sidebar variant="inset" collapsible="icon">
+      <Sidebar variant="sidebar" collapsible="icon">
         <SidebarHeader className="gap-3">
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link to="/" />}>
-                <img
-                  src="/brand/logo.png"
-                  alt=""
-                  className="size-7 rounded-[7px] object-cover"
-                />
-                <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-heading text-sm font-semibold">
+                <span className="flex size-7 shrink-0 items-center justify-center">
+                  <img
+                    src="/brand/logo.png"
+                    alt=""
+                    className="size-6 object-contain"
+                  />
+                </span>
+                <div className="flex max-w-[240px] min-w-0 flex-col gap-0.5 overflow-hidden leading-none transition-[max-width,opacity] duration-200 ease-linear group-data-[collapsible=icon]:max-w-0 group-data-[collapsible=icon]:opacity-0">
+                  <span className="truncate font-heading text-sm font-semibold">
                     {panelName}
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="truncate text-xs text-muted-foreground">
                     {t("common.servers")}
                   </span>
                 </div>
