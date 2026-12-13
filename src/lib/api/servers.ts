@@ -4,6 +4,7 @@ import type {
   ActivityLog,
   BackupListResponse,
   ConsoleToken,
+  CreatePlanOption,
   CreateServerPayload,
   CreateServerResult,
   ClientTemplate,
@@ -40,7 +41,33 @@ export type CreateAssistantResponse = {
   routeToCheckout?: { orderId?: string }
 }
 
+export type GameVersionCatalog = {
+  versions: string[]
+  latest?: string
+  source?: string
+  branches?: Array<{ name: string; description?: string }>
+  compatibleVersions?: Record<string, string>
+  supportsLoaderVersions?: boolean
+}
+
 export const serversApi = {
+  createPlans: () =>
+    api.get<{ results: CreatePlanOption[]; count?: number }>(
+      "/api/client/plans/",
+      { query: { limit: 500, offset: 0, for_create: 1 } }
+    ),
+  gameVersions: (query: {
+    game: string
+    distribution?: string
+    mcVersion?: string
+  }) =>
+    api.get<GameVersionCatalog>("/api/client/game-versions/", {
+      query: {
+        game: query.game,
+        distribution: query.distribution,
+        mc_version: query.mcVersion,
+      },
+    }),
   list: (query?: { query?: string; status?: string }) =>
     api.get<ServerListResponse>("/api/client/servers/", { query }),
   get: (uuid: string) =>

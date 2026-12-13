@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { RouterProvider } from "@tanstack/react-router"
 
 import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/toast"
 import { I18nProvider } from "@/i18n"
 import { queryClient, router } from "@/router"
 
@@ -14,7 +15,9 @@ createRoot(document.getElementById("root")!).render(
     <ThemeProvider defaultTheme="system">
       <I18nProvider>
         <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
+          <Toaster>
+            <RouterProvider router={router} />
+          </Toaster>
         </QueryClientProvider>
       </I18nProvider>
     </ThemeProvider>

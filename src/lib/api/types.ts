@@ -75,6 +75,24 @@ export type CatalogPlan = {
   }
 }
 
+export type CreatePlanOption = {
+  id: string
+  slug?: string
+  name?: string
+  priceMonthly?: string | number
+  priceQuarterly?: string | number
+  priceYearly?: string | number
+  promotion?: {
+    label?: string
+    endsAt?: string
+    prices?: {
+      monthly?: { promo?: string | number; list?: string | number }
+      quarterly?: { promo?: string | number; list?: string | number }
+      yearly?: { promo?: string | number; list?: string | number }
+    }
+  }
+}
+
 export type CatalogTemplate = {
   id: string
   slug: string
@@ -409,6 +427,7 @@ export type InvoiceListResponse = {
 export type TemplateVariable = {
   key: string
   label?: string
+  semanticHint?: string
   userEditable?: boolean
   defaultValue?: string | number | boolean
   description?: string
@@ -652,6 +671,7 @@ export type CreateServerPayload = {
   memoryMb?: number
   diskMb?: number
   cpuPercent?: number
+  billingCycle?: string
   variables?: Record<string, string>
 }
 
@@ -667,11 +687,14 @@ export type CreateServerResult = {
 
 export type ServerOrder = {
   id: string
+  number?: string
   status?: string
   amount?: string | number
+  listAmount?: string | number
   subtotal?: string | number
   discountAmount?: string | number
   couponCode?: string
+  coupon?: { name?: string; code?: string }
   total?: string | number
   price?: string | number
   currency?: string
@@ -680,7 +703,27 @@ export type ServerOrder = {
   planName?: string
   templateName?: string
   game?: string
+  billingCycle?: string
+  failureReason?: string
   createdAt?: string
+  spec?: {
+    gameName?: string
+    templateName?: string
+    templateSlug?: string
+    memoryMb?: number
+    diskMb?: number
+    cpuPercent?: number
+  }
+  plan?: {
+    id?: string
+    name?: string
+    recommendedPlayers?: string
+  }
+  promotion?: {
+    label?: string
+    endsAt?: string
+  }
+  serverId?: string
   server?: {
     uuid?: string
   }
