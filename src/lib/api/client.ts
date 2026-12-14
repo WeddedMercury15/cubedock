@@ -48,6 +48,17 @@ export const API_BASE =
   PREVIEW_API_BASE[window.location.hostname] ??
   ""
 
+// Backend-served assets (game covers, uploads) come back as root-relative paths.
+export function assetUrl(path?: string | null) {
+  if (!path) {
+    return path ?? ""
+  }
+  if (/^(https?:|data:|blob:)/.test(path)) {
+    return path
+  }
+  return API_BASE + path
+}
+
 let refreshPromise: Promise<Session | null> | null = null
 
 export function readLanguage() {

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { useI18n } from "@/i18n"
+import { assetUrl } from "@/lib/api/client"
 import { publicApi } from "@/lib/api/public"
 
 export function GamesPage() {
@@ -64,7 +65,7 @@ export function GamesPage() {
           {games.map((game) => (
             <Card key={game.id} className="overflow-hidden pt-0">
               <img
-                src={game.iconUrl}
+                src={assetUrl(game.iconUrl)}
                 alt={game.name}
                 loading="lazy"
                 className="aspect-[16/9] w-full object-cover"

@@ -30,6 +30,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { useSite } from "@/hooks/use-site"
+import { assetUrl } from "@/lib/api/client"
 import { useI18n } from "@/i18n"
 import { publicApi } from "@/lib/api/public"
 import { formatMemory, formatMoney } from "@/lib/format"
@@ -241,7 +242,7 @@ export function HomePage() {
             {games.map((game) => (
               <Card key={game.id} className="overflow-hidden pt-0">
                 <img
-                  src={game.iconUrl}
+                  src={assetUrl(game.iconUrl)}
                   alt={game.name}
                   loading="lazy"
                   className="aspect-[16/9] w-full object-cover"

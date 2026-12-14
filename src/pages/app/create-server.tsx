@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/toggle-group"
 import { useI18n } from "@/i18n"
 import type { MessageKey } from "@/i18n"
+import { assetUrl } from "@/lib/api/client"
 import { publicApi } from "@/lib/api/public"
 import { serversApi } from "@/lib/api/servers"
 import type { CatalogPlan } from "@/lib/api/types"
@@ -1167,7 +1168,7 @@ export function CreateServerPage() {
                               <span
                                 className="block aspect-[460/215] w-full bg-cover bg-center"
                                 style={{
-                                  backgroundImage: `url(${game.iconUrl})`,
+                                  backgroundImage: `url(${assetUrl(game.iconUrl)})`,
                                 }}
                               />
                             ) : (
