@@ -66,6 +66,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useI18n, type MessageKey } from "@/i18n"
 import { useServer } from "@/hooks/use-server"
+import { assetUrl } from "@/lib/api/client"
 import { pluginsApi } from "@/lib/api/plugins"
 import type {
   PluginActor,
@@ -1000,7 +1001,7 @@ export function ServerPluginsPage() {
                             <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
                               {item.iconUrl ? (
                                 <img
-                                  src={item.iconUrl}
+                                  src={assetUrl(item.iconUrl)}
                                   alt=""
                                   className="size-full object-cover"
                                 />
@@ -1191,7 +1192,7 @@ export function ServerPluginsPage() {
                                 <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
                                   {plugin.iconUrl ? (
                                     <img
-                                      src={plugin.iconUrl}
+                                      src={assetUrl(plugin.iconUrl)}
                                       alt=""
                                       className="size-full object-cover"
                                     />
@@ -1333,7 +1334,7 @@ export function ServerPluginsPage() {
               <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
                 {installing?.iconUrl ? (
                   <img
-                    src={installing.iconUrl}
+                    src={assetUrl(installing.iconUrl)}
                     alt=""
                     className="size-full object-cover"
                   />
