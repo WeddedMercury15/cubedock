@@ -1,4 +1,5 @@
 import { ApiError, readLanguage } from "./client"
+import { API_BASE } from "./client"
 import { serversApi } from "./servers"
 
 type CachedToken = {
@@ -37,7 +38,7 @@ function buildUrl(
   query?: Record<string, string | number | boolean | null | undefined>
 ) {
   const url = new URL(
-    `/server/${encodeURIComponent(uuid)}/api${path}`,
+    `${API_BASE}/server/${encodeURIComponent(uuid)}/api${path}`,
     window.location.origin
   )
 

@@ -1,4 +1,4 @@
-import { api } from "./client"
+import { API_BASE, api } from "./client"
 
 export type AISession = {
   id: string
@@ -72,7 +72,7 @@ async function agentAIRequest<T>(
   init: RequestInit = {}
 ): Promise<T> {
   const response = await fetch(
-    `/server/${encodeURIComponent(uuid)}/api${path}`,
+    `${API_BASE}/server/${encodeURIComponent(uuid)}/api${path}`,
     {
       ...init,
       headers: {

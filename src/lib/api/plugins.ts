@@ -1,5 +1,5 @@
 import { agentToken } from "./agent"
-import { api, readLanguage } from "./client"
+import { API_BASE, api, readLanguage } from "./client"
 import type {
   PluginCatalogDetailResponse,
   PluginCatalogItem,
@@ -24,7 +24,7 @@ export const pluginsApi = {
   manifest: async (uuid: string) => {
     const token = await agentToken(uuid)
     const response = await fetch(
-      `/server/${encodeURIComponent(uuid)}/api/plugins`,
+      `${API_BASE}/server/${encodeURIComponent(uuid)}/api/plugins`,
       {
         headers: {
           Accept: "application/json",

@@ -1,5 +1,5 @@
 import { agentRequest, agentToken } from "./agent"
-import { api } from "./client"
+import { API_BASE, api } from "./client"
 
 export type MgmtPanelVersion = {
   version: string
@@ -93,7 +93,7 @@ export const mgmtPanelsApi = {
     const root = panel.proxyPrefix.endsWith("/")
       ? panel.proxyPrefix.slice(0, -1)
       : panel.proxyPrefix
-    const base = `/server/${encodeURIComponent(uuid)}${root}`
+    const base = `${API_BASE}/server/${encodeURIComponent(uuid)}${root}`
     const token = await agentToken(uuid)
     if (token) {
       await mgmtPanelsApi.start(uuid, panel.id).catch(() => null)
