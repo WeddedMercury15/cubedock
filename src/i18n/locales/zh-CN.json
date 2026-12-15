@@ -10,6 +10,7 @@
     "refresh": "刷新",
     "cancel": "取消",
     "confirm": "确认",
+    "close": "关闭",
     "save": "保存",
     "copy": "复制",
     "copied": "已复制",
@@ -651,7 +652,8 @@
       "delete": "删除",
       "clear": "清空",
       "clearTitle": "清空通知",
-      "clearDescription": "确定要清空所有通知吗？此操作不可撤销。"
+      "clearDescription": "确定要清空所有通知吗？此操作不可撤销。",
+      "viewAll": "查看全部通知"
     },
     "billing": {
       "title": "账单与订阅",

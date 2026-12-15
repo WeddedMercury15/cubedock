@@ -10,6 +10,7 @@
     "refresh": "Refresh",
     "cancel": "Cancel",
     "confirm": "Confirm",
+    "close": "Close",
     "save": "Save",
     "copy": "Copy",
     "copied": "Copied",
@@ -651,7 +652,8 @@
       "delete": "Delete",
       "clear": "Clear all",
       "clearTitle": "Clear notifications",
-      "clearDescription": "Clear all notifications? This cannot be undone."
+      "clearDescription": "Clear all notifications? This cannot be undone.",
+      "viewAll": "View all notifications"
     },
     "billing": {
       "title": "Billing",

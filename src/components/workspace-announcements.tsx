@@ -18,33 +18,11 @@ import {
   announcementsApi,
   type AnnouncementListResponse,
 } from "@/lib/api/announcements"
+import { withHardBreaks } from "@/lib/markdown"
 
 const AUTOPLAY_MS = 5000
 const UNREAD_QUERY_KEY = ["account", "announcements", "unread"] as const
 const ANNOUNCEMENTS_QUERY_KEY = ["account", "announcements"] as const
-
-/** Turn single line breaks into Markdown hard breaks, like the legacy `breaks: true`. */
-function withHardBreaks(source: string) {
-  let inFence = false
-  return source
-    .split("\n")
-    .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) {
-        inFence = !inFence
-        return line
-      }
-      if (
-        inFence ||
-        !line.trim() ||
-        line.endsWith("  ") ||
-        line.endsWith("\\")
-      ) {
-        return line
-      }
-      return `${line}  `
-    })
-    .join("\n")
-}
 
 export function WorkspaceAnnouncements() {
   const { t } = useI18n()
