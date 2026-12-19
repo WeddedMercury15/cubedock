@@ -230,6 +230,10 @@
     "playersUnknown": "Player count unknown",
     "copyAddress": "Copy address",
     "addressCopied": "Address copied",
+    "focus": {
+      "enter": "Focus mode",
+      "exit": "Exit focus"
+    },
     "addressCopyFailed": "Copy failed — select the address manually",
     "howToJoin": "How to join",
     "selfCheck": {
@@ -1481,6 +1485,10 @@
     },
     "address": "Server address",
     "addressCopied": "Address copied",
+    "focus": {
+      "enter": "Focus mode",
+      "exit": "Exit focus"
+    },
     "overview": {
       "title": "Overview",
       "description": "Server status and resource summary.",
@@ -1735,7 +1743,72 @@
       "comingSoon": "Not installable yet",
       "allInstalled": "Every available management panel is installed.",
       "noSelection": "Select a management panel",
-      "refreshPanel": "Refresh panel"
+      "refreshPanel": "Refresh panel",
+      "openlist": {
+        "guideTitle": "OpenList panel guide",
+        "guideBody": "1. Complete the initial OpenList setup in the panel.\n2. Get an API key and enter it below.\n3. Refresh the panel to apply changes.",
+        "guideLink": "Get API key",
+        "name": "Cloud Drive",
+        "description": "Connect Aliyundrive, Quark or Tianyi to this server: sign in by scanning a QR code, then move modpacks, mods and saves straight into the server without downloading them first.",
+        "guideDismiss": "Got it"
+      },
+      "switchProgressTitle": "Switch version (v{version})",
+      "switchProgressWorking": "Switching version, please wait…",
+      "switchElapsed": "Elapsed {time}",
+      "switchVersionConfirm": "Confirm switch",
+      "switchVersionHint": "Switching reinstalls the panel.",
+      "dstControl": {
+        "name": "DST room control",
+        "description": "Room settings, access lists, and safe console actions."
+      },
+      "minecraftPlayers": {
+        "name": "Player data",
+        "description": "Edit Minecraft player inventories and ender chests."
+      },
+      "minecraftSettings": {
+        "name": "Server settings",
+        "description": "Who can join, gameplay, and performance — no hand-editing config files."
+      },
+      "dstAdminGo": {
+        "name": "DST Admin Panel",
+        "description": "Don't Starve Together admin panel, opens right here."
+      },
+      "minecraftBluemap": {
+        "name": "BlueMap",
+        "description": "3D web map to explore your world in a browser; the first render is resource-heavy."
+      },
+      "palworldServerTool": {
+        "name": "Palworld Server Tool",
+        "description": "Saves, players, and map; click Admin mode and enter the game admin password to kick, ban, and back up."
+      },
+      "factorioServerManager": {
+        "name": "Factorio Server Manager",
+        "description": "Saves and mods manager (power actions go through the panel)."
+      },
+      "sevendtdWebdash": {
+        "name": "7DTD Web Dashboard",
+        "description": "Turn on the game's built-in web map and status page (restart required)."
+      },
+      "genericRcon": {
+        "name": "Server Commands",
+        "description": "Broadcast, kick, whitelist, and save — no need to memorize game commands."
+      },
+      "satisfactoryApi": {
+        "name": "Satisfactory Server Panel",
+        "description": "View server status, manage saves, and control it remotely."
+      },
+      "zomboidControlPanel": {
+        "name": "Zomboid Control Panel",
+        "description": "Project Zomboid admin: players, world map, mods, and config editing. Point Settings at the data folder on first open."
+      },
+      "minecraftSquaremap": {
+        "name": "Squaremap",
+        "description": "Lightweight 2D live web map (Google Maps style), lighter than BlueMap; restart after install."
+      },
+      "minecraftPlan": {
+        "name": "Plan Player Analytics",
+        "description": "Player activity, playtime, and server performance analytics; restart the game after install."
+      }
     },
     "settings": {
       "title": "Settings",
@@ -1863,32 +1936,6 @@
       "runQuery": "Run",
       "queryEmpty": "No results to display.",
       "rowsCount": "{count} rows"
-    },
-    "mcSettings": {
-      "title": "Minecraft settings",
-      "hint": "Restart the server for changes to take effect.",
-      "motd": "Server description (MOTD)",
-      "maxPlayers": "Max players",
-      "gamemode": "Default game mode",
-      "difficulty": "Difficulty",
-      "survival": "Survival",
-      "creative": "Creative",
-      "adventure": "Adventure",
-      "spectator": "Spectator",
-      "peaceful": "Peaceful",
-      "easy": "Easy",
-      "normal": "Normal",
-      "hard": "Hard",
-      "levelName": "World name",
-      "viewDistance": "View distance",
-      "simulationDistance": "Simulation distance",
-      "spawnProtection": "Spawn protection radius",
-      "pvp": "Allow PvP",
-      "onlineMode": "Online mode",
-      "whiteList": "Enable whitelist",
-      "enforceWhitelist": "Enforce whitelist",
-      "saved": "Settings saved",
-      "fileMissing": "server.properties not found; check the server type or file location."
     },
     "satisfactory": {
       "auth": "Admin authentication",
@@ -2203,6 +2250,235 @@
         "start": "Start server",
         "backup": "Backup reminder"
       }
+    },
+    "mcSettingsPage": {
+      "pageTitle": "Server settings",
+      "pageHint": "Control who can join, gameplay, and performance — restart after saving",
+      "pageHintExpert": "Expert: pick a config file on the left, search and edit on the right — restart after saving",
+      "editingLabel": "Editing",
+      "editionJava": "Java",
+      "editionBedrock": "Bedrock",
+      "configLoaded": "Config ready",
+      "statusReady": "Loaded",
+      "statusDirty": "Unsaved",
+      "statusMissing": "Config missing",
+      "loadFailed": "Failed to load",
+      "saveFailed": "Failed to save",
+      "savedSettings": "Settings saved",
+      "saveSettings": "Save changes",
+      "discard": "Discard",
+      "discardTitle": "Discard unsaved changes?",
+      "discardBody": "Your edits will be lost.",
+      "discardConfirm": "Discard",
+      "discarded": "Restored last saved values",
+      "barDirty": "Unsaved changes · restart the server for them to fully apply",
+      "barClean": "No unsaved changes",
+      "afterSaveTitle": "Saved",
+      "afterSaveBody": "Most options apply after a restart. Open the console to restart now?",
+      "afterSaveHotBody": "You changed difficulty or game mode — the file is saved, but the running world keeps the old value until restart. To apply immediately, send /difficulty hard (or /gamemode creative) in the console.",
+      "afterSaveLater": "Later",
+      "goConsole": "Open console",
+      "confirmOfflineTitle": "Turn off online-mode?",
+      "confirmOfflineBody": "Offline accounts can join, and others may spoof friends’ names. Continue?",
+      "confirmEmptyWhitelistTitle": "Allowlist is empty",
+      "confirmEmptyWhitelistBody": "Whitelist is on but nobody is listed — nobody may be able to join. Save anyway?",
+      "missingProperties": "server.properties not found. Finish install or check Files.",
+      "openFiles": "Open Files",
+      "needWrite": "File write permission is required to edit settings.",
+      "searchFiles": "Search config files…",
+      "showConfigFiles": "Show config files",
+      "hideConfigFiles": "Hide config files",
+      "searchProperties": "Search settings…",
+      "searchNoResults": "No matching settings",
+      "configFilesHeading": "Config files",
+      "configFileMissing": "This file is not on the server (may not be Paper/Spigot)",
+      "yamlCuratedHint": "Only common options are shown here — open Files for the full YAML.",
+      "configFiles": {
+        "serverProperties": "Server properties",
+        "serverPropertiesDesc": "Main join rules, gameplay, and listing settings",
+        "spigot": "Spigot config",
+        "spigotDesc": "Proxy, messages, and some performance options",
+        "bukkit": "Bukkit config",
+        "bukkitDesc": "Spawn limits and End-related basics",
+        "paperGlobal": "Paper global",
+        "paperGlobalDesc": "Velocity/Bungee and other global settings",
+        "paperWorldDefaults": "Paper world defaults",
+        "paperWorldDefaultsDesc": "Default performance and spawn options for new worlds"
+      },
+      "yamlGroups": {
+        "network": "Network & proxy",
+        "messages": "Messages",
+        "spawning": "Spawning",
+        "performance": "Performance",
+        "misc": "Other"
+      },
+      "sectionAccess": "Who can join",
+      "sectionAccessHint": "Online-mode and allowlist — control who gets in",
+      "sectionPlay": "Gameplay",
+      "sectionPlayHint": "Difficulty, mode, and player caps",
+      "sectionPerf": "Performance",
+      "sectionPerfHint": "If the server lags, lower view distance first",
+      "sectionDisplay": "Listing",
+      "sectionDisplayHint": "Name and message in the multiplayer list",
+      "sectionMore": "More options",
+      "allowlistHeading": "Allowed players",
+      "allowlistDisabledHint": "With whitelist off, the list is saved but does not block anyone.",
+      "allowlistEmptyTitle": "No one on the list yet",
+      "allowlistEmptyBody": "Add a player name, then enable whitelist so only they can join.",
+      "allowlistAdd": "Add",
+      "allowlistNamePh": "Player name, e.g. Steve",
+      "allowlistUuidPh": "UUID (usually leave blank)",
+      "allowlistXuidPh": "XUID (usually leave blank)",
+      "allowlistDuplicate": "That name is already on the list",
+      "showAdvancedId": "UUID / XUID (advanced, optional)",
+      "hideAdvancedId": "Hide advanced",
+      "fields": {
+        "onlineMode": "Require official accounts",
+        "whitelistEnabled": "Only allowlisted players can join",
+        "enforceSecureProfile": "Require secure chat profile",
+        "hideOnlinePlayers": "Hide online player list",
+        "preventProxyConnections": "Block proxy / VPN connections",
+        "pvp": "Players can hurt each other",
+        "allowCheats": "Allow cheats",
+        "difficulty": "Difficulty",
+        "gamemode": "Default game mode",
+        "hardcore": "Hardcore (death is permanent)",
+        "maxPlayers": "Max online players",
+        "spawnProtection": "Spawn protection radius",
+        "allowNether": "Allow Nether",
+        "spawnAnimals": "Spawn animals",
+        "spawnNpcs": "Spawn villagers / NPCs",
+        "generateStructures": "Generate structures",
+        "levelName": "World folder name",
+        "levelType": "Level type",
+        "levelSeed": "World seed",
+        "viewDistance": "How far players can see",
+        "simulationDistance": "How far the world simulates",
+        "tickDistance": "How far the world simulates",
+        "networkCompression": "Network compression threshold",
+        "maxWorldSize": "World border radius",
+        "playerIdleTimeout": "Idle kick (minutes)",
+        "motd": "Server message (MOTD)",
+        "serverName": "Server name",
+        "enableStatus": "Respond to server list pings",
+        "allowFlight": "Allow flight in survival",
+        "enableCommandBlock": "Enable command blocks",
+        "forceGamemode": "Force default game mode",
+        "spawnMonsters": "Spawn monsters",
+        "defaultPlayerPermissionLevel": "Default permission for new players",
+        "texturepackRequired": "Require resource pack",
+        "requireResourcePack": "Force resource pack",
+        "resourcePack": "Resource pack URL"
+      },
+      "hints": {
+        "onlineMode": "Recommended on. Off allows offline names (spoofing risk).",
+        "whitelistEnabled": "When on, only players on the list below can join.",
+        "enforceSecureProfile": "Requires a Mojang-signed secure chat profile.",
+        "hideOnlinePlayers": "Hides the player sample from status queries.",
+        "preventProxyConnections": "Attempts to block proxied connections.",
+        "pvp": "Off prevents players from attacking each other.",
+        "allowCheats": "Allows some cheat commands in-game.",
+        "difficulty": "Affects mobs, hunger, and more.",
+        "gamemode": "Mode new players start in.",
+        "hardcore": "Locks hard difficulty; death ends the run.",
+        "maxPlayers": "Simultaneous online player cap.",
+        "spawnProtection": "Blocks non-ops from breaking near spawn (blocks).",
+        "allowNether": "Off disables Nether portals.",
+        "spawnAnimals": "Off stops natural passive mob spawns.",
+        "spawnNpcs": "Off stops villagers and similar NPCs.",
+        "generateStructures": "Off skips villages, temples, and similar in new terrain.",
+        "levelName": "Switch world folder; restart required.",
+        "levelType": "Usually leave default; flat worlds change this.",
+        "levelSeed": "Blank = random; changing seed usually needs a new world.",
+        "viewDistance": "Higher looks better but uses more RAM/CPU; try 8–10 if laggy.",
+        "simulationDistance": "Crop and entity range; usually ≤ view distance.",
+        "tickDistance": "Redstone and entity update range.",
+        "networkCompression": "Packets larger than this are compressed; -1 disables.",
+        "maxWorldSize": "World border radius in blocks.",
+        "playerIdleTimeout": "0 disables idle kicks.",
+        "motd": "One-line blurb in the multiplayer list.",
+        "serverName": "Name shown on LAN / lists.",
+        "enableStatus": "Off may hide you from lists while still allowing direct join.",
+        "allowFlight": "Off can reduce fly hacks; also affects elytra in some setups.",
+        "enableCommandBlock": "Useful for maps; often off for survival.",
+        "forceGamemode": "Forces default mode on join.",
+        "spawnMonsters": "Off stops night mob spawns.",
+        "defaultPlayerPermissionLevel": "Permission level for new joins.",
+        "texturepackRequired": "Players without the pack cannot join.",
+        "requireResourcePack": "Players who decline the pack are disconnected.",
+        "resourcePack": "URL offered to clients on join."
+      },
+      "yamlFields": {
+        "spigotBungeecord": "Enable BungeeCord",
+        "spigotRestartOnCrash": "Restart on crash",
+        "spigotTimeoutTime": "Timeout (seconds)",
+        "spigotSampleCount": "Status sample count",
+        "spigotMsgWhitelist": "Not-whitelisted message",
+        "spigotMsgUnknown": "Unknown command message",
+        "spigotMsgFull": "Server full message",
+        "spigotMobSpawnRange": "Mob spawn range",
+        "spigotItemDespawn": "Item despawn rate",
+        "bukkitAllowEnd": "Allow The End",
+        "bukkitWarnOverload": "Warn on overload",
+        "bukkitSpawnMonsters": "Monster spawn limit",
+        "bukkitSpawnAnimals": "Animal spawn limit",
+        "bukkitSpawnWater": "Water animal limit",
+        "bukkitTicksMonsters": "Monster spawn ticks",
+        "bukkitTicksAnimals": "Animal spawn ticks",
+        "paperVelocityEnabled": "Enable Velocity",
+        "paperVelocityOnline": "Velocity online-mode",
+        "paperBungeeEnabled": "Enable BungeeCord proxy",
+        "paperPlayerLatency": "Player chunk send rate",
+        "paperPerPlayerMobs": "Per-player mob spawns",
+        "paperMaxAutoSave": "Auto-save chunks per tick",
+        "paperDelayUnload": "Delay chunk unloads",
+        "paperOptimizeExplosions": "Optimize explosions"
+      },
+      "yamlHints": {
+        "spigotBungeecord": "Enable when behind a Bungee-style proxy.",
+        "spigotRestartOnCrash": "Runs the restart script after a crash.",
+        "spigotTimeoutTime": "Seconds before an idle connection is dropped.",
+        "spigotSampleCount": "Players shown in the list sample.",
+        "spigotMsgWhitelist": "Shown when the player is not allowlisted.",
+        "spigotMsgUnknown": "Shown for unknown commands.",
+        "spigotMsgFull": "Shown when the server is full.",
+        "spigotMobSpawnRange": "Spawn radius in chunks.",
+        "spigotItemDespawn": "Ticks until dropped items despawn.",
+        "bukkitAllowEnd": "Off blocks access to The End.",
+        "bukkitWarnOverload": "Warns in console when overloaded.",
+        "bukkitSpawnMonsters": "Per-chunk monster cap.",
+        "bukkitSpawnAnimals": "Per-chunk animal cap.",
+        "bukkitSpawnWater": "Water animal cap.",
+        "bukkitTicksMonsters": "Higher = slower monster spawns.",
+        "bukkitTicksAnimals": "Higher = slower animal spawns.",
+        "paperVelocityEnabled": "Enable when behind Velocity.",
+        "paperVelocityOnline": "Let Velocity handle online-mode.",
+        "paperBungeeEnabled": "Enable for classic BungeeCord.",
+        "paperPlayerLatency": "Limits how fast new chunks are sent.",
+        "paperPerPlayerMobs": "Splits mob budget across online players.",
+        "paperMaxAutoSave": "Lower reduces hitching; slightly higher crash risk.",
+        "paperDelayUnload": "e.g. 10s — longer reduces reload churn.",
+        "paperOptimizeExplosions": "Cheaper when many explosions happen."
+      },
+      "options": {
+        "difficulty": {
+          "peaceful": "Peaceful",
+          "easy": "Easy",
+          "normal": "Normal",
+          "hard": "Hard"
+        },
+        "gamemode": {
+          "survival": "Survival",
+          "creative": "Creative",
+          "adventure": "Adventure",
+          "spectator": "Spectator"
+        },
+        "permission": {
+          "visitor": "Visitor",
+          "member": "Member",
+          "operator": "Operator"
+        }
+      }
     }
   },
   "checkout": {
@@ -2264,8 +2540,7 @@
     "payAndOpen": "Pay {amount} and open",
     "freeOpen": "Open for free",
     "paySuccess": "Payment successful. Provisioning your server.",
-    "payMaybeProvisioning":
-      "Payment timed out, but the order may already be provisioning. Check your server list shortly.",
+    "payMaybeProvisioning": "Payment timed out, but the order may already be provisioning. Check your server list shortly.",
     "cancelOrder": "Cancel order",
     "cancelTitle": "Cancel order",
     "cancelDescription": "The order will be closed and reserved resources released. Continue?"
