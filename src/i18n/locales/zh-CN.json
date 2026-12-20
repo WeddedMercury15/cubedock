@@ -2380,7 +2380,12 @@
       "reasonManual": "手动回档点",
       "reasonPreAi": "AI 操作前",
       "reasonPreUpdate": "更新前",
-      "reasonBackup": "备份"
+      "reasonBackup": "备份",
+      "switchToGrid": "切换为卡片视图",
+      "switchToList": "切换为列表视图",
+      "columnReason": "来源",
+      "columnStatus": "状态",
+      "columnAction": "选择"
     },
     "schedules": {
       "title": "定时任务",

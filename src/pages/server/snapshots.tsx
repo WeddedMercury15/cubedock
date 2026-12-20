@@ -3,15 +3,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
 import {
   AlertTriangleIcon,
+  CheckIcon,
   HistoryIcon,
+  LayoutGridIcon,
+  ListIcon,
   RefreshCwIcon,
   RotateCcwIcon,
 } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -21,6 +31,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useServer } from "@/hooks/use-server"
 import { useI18n } from "@/i18n"
 import type { MessageKey } from "@/i18n"
@@ -90,6 +113,19 @@ export function ServerSnapshotsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [listLayout, setListLayout] = useState<"list" | "grid">(() =>
+    window.localStorage.getItem("np:snapshots-layout") === "grid"
+      ? "grid"
+      : "list"
+  )
+
+  function toggleLayout() {
+    setListLayout((current) => {
+      const next = current === "list" ? "grid" : "list"
+      window.localStorage.setItem("np:snapshots-layout", next)
+      return next
+    })
+  }
 
   const snapshots = useQuery({
     queryKey: ["server", uuid, "snapshots"],
@@ -133,6 +169,7 @@ export function ServerSnapshotsPage() {
     key: group,
     rows: rows.filter((item) => groupOf(item.createdAt) === group),
   })).filter((group) => group.rows.length > 0)
+  const [openGroups, setOpenGroups] = useState<GroupKey[]>(GROUPS)
 
   const serverStatus = String(server.data?.status ?? "")
   const runtimeActive =
@@ -142,7 +179,7 @@ export function ServerSnapshotsPage() {
     { key: "15m", minutes: 15 },
     { key: "1h", minutes: 60 },
     { key: "6h", minutes: 360 },
-    { key: "yesterday", minutes: null },
+    { key: "Yesterday", minutes: null },
   ]
 
   function pickNearest(minutes: number | null) {
@@ -187,6 +224,32 @@ export function ServerSnapshotsPage() {
             {snapshots.isFetching ? <Spinner /> : <RefreshCwIcon />}
             {t("common.refresh")}
           </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  data-testid="snapshot-layout-toggle"
+                  onClick={toggleLayout}
+                  aria-label={t(
+                    listLayout === "list"
+                      ? "server.snapshots.switchToGrid"
+                      : "server.snapshots.switchToList"
+                  )}
+                />
+              }
+            >
+              {listLayout === "list" ? <LayoutGridIcon /> : <ListIcon />}
+            </TooltipTrigger>
+            <TooltipContent>
+              {t(
+                listLayout === "list"
+                  ? "server.snapshots.switchToGrid"
+                  : "server.snapshots.switchToList"
+              )}
+            </TooltipContent>
+          </Tooltip>
         </div>
       </div>
 
@@ -235,63 +298,139 @@ export function ServerSnapshotsPage() {
             )}
           </div>
 
-          {grouped.map((group) => (
-            <div key={group.key} className="flex flex-col gap-2">
-              <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                {t(
-                  `server.snapshots.group${group.key[0].toUpperCase()}${group.key.slice(1)}` as MessageKey
-                )}
-              </span>
-              <div className="divide-y rounded-lg border">
-                {group.rows.map((snapshot) => {
-                  const selectable = snapshot.status === "completed"
-                  return (
-                    <button
-                      key={snapshot.id}
-                      type="button"
-                      disabled={!selectable}
-                      className={cn(
-                        "flex w-full flex-wrap items-center justify-between gap-2 p-3 text-left text-sm transition-colors",
-                        selectedId === snapshot.id && "bg-primary/5",
-                        selectable ? "hover:bg-muted/60" : "opacity-60"
+          {listLayout === "grid" ? (
+            <Accordion
+              multiple
+              value={openGroups}
+              onValueChange={(value) => setOpenGroups(value as GroupKey[])}
+            >
+              {grouped.map((group) => (
+                <AccordionItem key={group.key} value={group.key}>
+                  <AccordionTrigger className="text-xs font-semibold tracking-wide text-muted-foreground uppercase hover:no-underline">
+                    <span className="flex items-center gap-2">
+                      {t(
+                        `server.snapshots.group${group.key[0].toUpperCase()}${group.key.slice(1)}` as MessageKey
                       )}
-                      onClick={() => setSelectedId(snapshot.id)}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="flex flex-col">
-                          <span className="font-medium">
-                            {formatDateTime(snapshot.createdAt)}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {relativeTime(translate, snapshot.createdAt)}
-                            {reasonLabel(t, snapshot.reason)
-                              ? ` · ${reasonLabel(t, snapshot.reason)}`
-                              : ""}
-                          </span>
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <Badge
-                          variant={
-                            snapshot.status === "completed"
-                              ? "secondary"
-                              : "outline"
-                          }
-                        >
-                          {t(statusKey(snapshot.status))}
-                        </Badge>
-                        {snapshot.status === "completed" &&
-                          selectedId === snapshot.id && (
-                            <Badge>{t("server.snapshots.recommended")}</Badge>
+                      <Badge variant="secondary">{group.rows.length}</Badge>
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <div className="grid grid-cols-1 gap-3 px-1 pt-1 sm:grid-cols-2 lg:grid-cols-3">
+                    {group.rows.map((snapshot) => {
+                      const selectable = snapshot.status === "completed"
+                      const selected = selectedId === snapshot.id
+                      return (
+                        <Card
+                          key={snapshot.id}
+                          data-testid="snapshot-card"
+                          aria-selected={selected}
+                          className={cn(
+                            "cursor-pointer transition-colors [--card-spacing:0]",
+                            !selectable && "opacity-60",
+                            selected && "ring-2 ring-primary"
                           )}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+                          onClick={() => selectable && setSelectedId(snapshot.id)}
+                        >
+                          <CardContent className="flex items-center justify-between gap-3 px-4 py-2.5">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
+                              <span className="flex min-w-0 flex-col">
+                                <span className="truncate text-sm font-medium">
+                                  {formatDateTime(snapshot.createdAt)}
+                                </span>
+                                <span className="truncate text-xs text-muted-foreground">
+                                  {relativeTime(translate, snapshot.createdAt)}
+                                </span>
+                              </span>
+                            </span>
+                            <Badge
+                              variant={
+                                snapshot.status === "completed"
+                                  ? "secondary"
+                                  : "outline"
+                              }
+                            >
+                              {t(statusKey(snapshot.status))}
+                            </Badge>
+                          </CardContent>
+                        </Card>
+                      )
+                    })}
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          ) : (
+            <div className="rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("server.snapshots.created")}</TableHead>
+                    <TableHead className="hidden sm:table-cell">
+                      {t("server.snapshots.columnReason")}
+                    </TableHead>
+                    <TableHead>{t("server.snapshots.columnStatus")}</TableHead>
+                    <TableHead className="w-24 text-right">
+                      {t("server.snapshots.columnAction")}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((snapshot) => {
+                    const selectable = snapshot.status === "completed"
+                    const selected = selectedId === snapshot.id
+                    return (
+                      <TableRow
+                        key={snapshot.id}
+                        data-testid="snapshot-row"
+                        aria-selected={selected}
+                        className={cn(
+                          "cursor-pointer",
+                          !selectable && "opacity-60",
+                          selected && "bg-primary/5"
+                        )}
+                        onClick={() => selectable && setSelectedId(snapshot.id)}
+                      >
+                        <TableCell>
+                          <span className="flex min-w-0 items-center gap-2">
+                            <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
+                            <span className="flex flex-col">
+                              <span className="font-medium">
+                                {formatDateTime(snapshot.createdAt)}
+                              </span>
+                              <span className="text-xs text-muted-foreground sm:hidden">
+                                {relativeTime(translate, snapshot.createdAt)}
+                              </span>
+                            </span>
+                          </span>
+                        </TableCell>
+                        <TableCell className="hidden text-muted-foreground sm:table-cell">
+                          {reasonLabel(t, snapshot.reason) || "-"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              snapshot.status === "completed"
+                                ? "secondary"
+                                : "outline"
+                            }
+                          >
+                            {t(statusKey(snapshot.status))}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {snapshot.status === "completed" && selected && (
+                            <CheckIcon className="ml-auto size-4 text-primary" />
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
             </div>
-          ))}
+          )}
 
           <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur">
             <div className="flex min-w-0 flex-col text-sm">

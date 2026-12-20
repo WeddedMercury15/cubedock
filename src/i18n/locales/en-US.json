@@ -2380,7 +2380,12 @@
       "reasonManual": "Manual restore point",
       "reasonPreAi": "Before AI action",
       "reasonPreUpdate": "Before update",
-      "reasonBackup": "Backup"
+      "reasonBackup": "Backup",
+      "switchToGrid": "Switch to grid view",
+      "switchToList": "Switch to list view",
+      "columnReason": "Source",
+      "columnStatus": "Status",
+      "columnAction": "Select"
     },
     "schedules": {
       "title": "Schedules",
