@@ -1,33 +1,74 @@
-import { Fragment, useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams, useSearch } from "@tanstack/react-router"
+import type { TFunction } from "i18next"
 import {
+  ArchiveIcon as ArchivePh,
+  ChartLineUpIcon as ChartLineUpPh,
+  ChartPieSliceIcon as ChartPieSlicePh,
+  CoffeeIcon as CoffeePh,
+  CubeIcon as CubePh,
+  FileCodeIcon as FileCodePh,
+  FileIcon as FilePh,
+  FileTextIcon as FileTextPh,
+  FolderIcon as FolderPh,
+  GearSixIcon as GearSixPh,
+  HeartbeatIcon as HeartbeatPh,
+  ImageIcon as ImagePh,
+  LinkSimpleIcon as LinkSimplePh,
+  PackageIcon as PackagePh,
+  PlayCircleIcon as PlayCirclePh,
+  ScrollIcon as ScrollPh,
+  TerminalWindowIcon as TerminalWindowPh,
+  type Icon as PhosphorIcon,
+} from "@phosphor-icons/react"
+import { FolderIcon } from "lucide-react"
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronsUpDownIcon,
   ChevronRightIcon,
+  CopyIcon,
   DownloadIcon,
-  FileIcon,
-  FolderIcon,
+  FilePlusIcon,
   FolderPlusIcon,
+  HardDriveIcon,
+  LayoutGridIcon,
+  ListCollapseIcon,
+  ListIcon,
   MoreHorizontalIcon,
   PencilIcon,
   RefreshCwIcon,
+  SearchIcon,
   Trash2Icon,
   UploadIcon,
-  ArrowUpIcon,
+  XIcon,
 } from "lucide-react"
 
 import { CodeEditor } from "@/components/code-editor"
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { useTheme } from "@/components/theme-provider"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -40,9 +81,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { Separator } from "@/components/ui/separator"
 import {
   Sheet,
   SheetContent,
@@ -68,14 +113,144 @@ import {
   type RemoteFile,
 } from "@/lib/api/files"
 import { formatBytes, formatDateTime } from "@/lib/format"
+import { cn } from "@/lib/utils"
+
+type ViewMode = "list" | "list-compact" | "grid-lg" | "grid-md" | "grid-sm"
+type SortKey = "name" | "size" | "modified"
+
+// 当前项与可点击项共用同一盒子，避免导航切换时面包屑宽度跳动。
+// 与 Button size="sm" 的 h-7 px-2.5 text-[0.8rem] 保持一致（和 header 其他按钮统一）。
+const CRUMB_BOX =
+  "inline-flex h-7 items-center gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem]"
 
 type PromptState =
   | { kind: "mkdir" }
+  | { kind: "newfile" }
   | { kind: "rename"; entry: RemoteFile }
   | { kind: "move"; entry: RemoteFile }
   | { kind: "copy"; entry: RemoteFile }
-  | { kind: "delete"; entry: RemoteFile }
+  | { kind: "duplicate"; entry: RemoteFile }
+  | { kind: "delete"; entries: RemoteFile[] }
   | null
+
+const VIEW_STORAGE_KEY = "cubedock:files:view"
+
+const VIEW_MODES: ViewMode[] = [
+  "list",
+  "list-compact",
+  "grid-lg",
+  "grid-md",
+  "grid-sm",
+]
+
+function isViewMode(value: string | null): value is ViewMode {
+  return value !== null && (VIEW_MODES as string[]).includes(value)
+}
+
+const VIEW_MODE_META: Record<
+  ViewMode,
+  { icon: "list" | "list-compact" | "grid"; labelKey: string }
+> = {
+  list: { icon: "list", labelKey: "server.files.listView" },
+  "list-compact": {
+    icon: "list-compact",
+    labelKey: "server.files.listCompactView",
+  },
+  "grid-lg": { icon: "grid", labelKey: "server.files.gridViewLarge" },
+  "grid-md": { icon: "grid", labelKey: "server.files.gridViewMedium" },
+  "grid-sm": { icon: "grid", labelKey: "server.files.gridViewSmall" },
+}
+
+const GRID_CLASSES: Record<Exclude<ViewMode, "list" | "list-compact">, string> = {
+  "grid-lg": "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8",
+  "grid-md": "grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7 xl:grid-cols-9 2xl:grid-cols-11",
+  "grid-sm":
+    "grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12 2xl:grid-cols-16 gap-2 sm:gap-3 p-2 sm:p-4",
+}
+
+function copyName(name: string) {
+  const dot = name.lastIndexOf(".")
+  if (dot <= 0) return `${name} (copy)`
+  return `${name.slice(0, dot)} (copy)${name.slice(dot)}`
+}
+
+type FileIconSpec = { Icon: PhosphorIcon; className: string }
+
+// Mirrors Simpfun FilesTab.vue getFileIcon(): Phosphor duotone icons and colors.
+function fileIconFor(entry: RemoteFile): FileIconSpec {
+  if (entry.isDir) return { Icon: FolderPh, className: "text-blue-400" }
+
+  const name = entry.name.toLowerCase()
+  const lastDot = name.lastIndexOf(".")
+  const ext =
+    lastDot > 0 && lastDot < name.length - 1 ? name.slice(lastDot + 1) : ""
+
+  const NAME_MAP: Record<string, FileIconSpec> = {
+    "start.sh": { Icon: PlayCirclePh, className: "text-emerald-500" },
+    "eula.txt": { Icon: ScrollPh, className: "text-blue-400" },
+    "server.properties": { Icon: GearSixPh, className: "text-slate-400" },
+    "server-release.jar": { Icon: CubePh, className: "text-emerald-500" },
+    "package.json": { Icon: PackagePh, className: "text-emerald-400" },
+    "pnpm-lock.yaml": { Icon: LinkSimplePh, className: "text-emerald-500" },
+    dockerfile: { Icon: CubePh, className: "text-blue-500" },
+  }
+  if (NAME_MAP[name]) return NAME_MAP[name]
+
+  const EXT_MAP: Record<string, FileIconSpec> = {
+    sparkprofile: { Icon: ChartLineUpPh, className: "text-amber-500" },
+    sparkheap: { Icon: ChartPieSlicePh, className: "text-purple-500" },
+    sparkhealth: { Icon: HeartbeatPh, className: "text-emerald-500" },
+    json: { Icon: FileCodePh, className: "text-amber-400" },
+    js: { Icon: FileCodePh, className: "text-yellow-400" },
+    ts: { Icon: FileCodePh, className: "text-blue-500" },
+    vue: { Icon: FileCodePh, className: "text-emerald-500" },
+    py: { Icon: FileCodePh, className: "text-blue-400" },
+    java: { Icon: CoffeePh, className: "text-orange-500" },
+    jar: { Icon: CoffeePh, className: "text-orange-400" },
+    sh: { Icon: TerminalWindowPh, className: "text-emerald-400" },
+    bat: { Icon: TerminalWindowPh, className: "text-emerald-400" },
+    ps1: { Icon: TerminalWindowPh, className: "text-sky-400" },
+    csh: { Icon: TerminalWindowPh, className: "text-sky-400" },
+    zsh: { Icon: TerminalWindowPh, className: "text-sky-400" },
+    md: { Icon: FileTextPh, className: "text-slate-300" },
+    txt: { Icon: FileTextPh, className: "text-slate-400" },
+    log: { Icon: ScrollPh, className: "text-slate-500" },
+    zip: { Icon: ArchivePh, className: "text-amber-500" },
+    "7z": { Icon: ArchivePh, className: "text-amber-500" },
+    rar: { Icon: ArchivePh, className: "text-amber-500" },
+    gz: { Icon: ArchivePh, className: "text-amber-500" },
+    tar: { Icon: ArchivePh, className: "text-amber-500" },
+    mcworld: { Icon: ArchivePh, className: "text-amber-500" },
+    png: { Icon: ImagePh, className: "text-purple-400" },
+    jpg: { Icon: ImagePh, className: "text-purple-400" },
+    jpeg: { Icon: ImagePh, className: "text-purple-400" },
+    svg: { Icon: ImagePh, className: "text-pink-400" },
+    yml: { Icon: FileCodePh, className: "text-rose-400" },
+    yaml: { Icon: FileCodePh, className: "text-rose-400" },
+    ini: { Icon: FileCodePh, className: "text-rose-400" },
+    conf: { Icon: FileCodePh, className: "text-rose-400" },
+    toml: { Icon: FileCodePh, className: "text-cyan-400" },
+    cfg: { Icon: FileCodePh, className: "text-rose-400" },
+    properties: { Icon: GearSixPh, className: "text-slate-400" },
+    bin: { Icon: FileCodePh, className: "text-slate-400" },
+    exe: { Icon: TerminalWindowPh, className: "text-blue-500" },
+    msi: { Icon: TerminalWindowPh, className: "text-blue-400" },
+    cmd: { Icon: TerminalWindowPh, className: "text-emerald-400" },
+    com: { Icon: TerminalWindowPh, className: "text-blue-500" },
+  }
+  return EXT_MAP[ext] ?? { Icon: FilePh, className: "text-slate-500" }
+}
+
+function FileTypeIcon({
+  entry,
+  className,
+}: {
+  entry: RemoteFile
+  className?: string
+}) {
+  const { Icon, className: tone } = fileIconFor(entry)
+  return <Icon weight="duotone" className={cn(tone, className)} />
+}
 
 export function ServerFilesPage() {
   const { t } = useI18n()
@@ -93,6 +268,7 @@ export function ServerFilesPage() {
   const queryClient = useQueryClient()
   const uploadInputRef = useRef<HTMLInputElement>(null)
   const openedFromQuery = useRef(false)
+  const dragDepth = useRef(0)
 
   const [path, setPath] = useState(() => search.path || "/")
   const [prompt, setPrompt] = useState<PromptState>(null)
@@ -105,6 +281,18 @@ export function ServerFilesPage() {
   const [dirty, setDirty] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [view, setView] = useState<ViewMode>(() => {
+    const saved = window.localStorage.getItem(VIEW_STORAGE_KEY)
+    return isViewMode(saved) ? saved : "list"
+  })
+  const [query, setQuery] = useState("")
+  const [sorting, setSorting] = useState<{
+    key: SortKey
+    direction: "asc" | "desc"
+  } | null>(null)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [contextEntry, setContextEntry] = useState<RemoteFile | null>(null)
+  const [dragging, setDragging] = useState(false)
 
   const files = useQuery({
     queryKey: ["server", uuid, "files", path],
@@ -143,6 +331,11 @@ export function ServerFilesPage() {
     }
   }, [content.data, editing])
 
+  useEffect(() => {
+    setSelected(new Set())
+    setQuery("")
+  }, [path])
+
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["server", uuid, "files"] })
 
@@ -150,12 +343,16 @@ export function ServerFilesPage() {
     mutationFn: async (
       payload:
         | { kind: "mkdir"; path: string }
+        | { kind: "newfile"; path: string }
         | { kind: "rename"; from: string; to: string }
         | { kind: "copy"; from: string; to: string }
         | { kind: "delete"; paths: string[] }
     ) => {
       if (payload.kind === "mkdir") {
         return filesApi.mkdir(uuid, payload.path)
+      }
+      if (payload.kind === "newfile") {
+        return filesApi.save(uuid, payload.path, "")
       }
       if (payload.kind === "rename") {
         return filesApi.rename(uuid, payload.from, payload.to)
@@ -167,6 +364,7 @@ export function ServerFilesPage() {
     },
     onSuccess: () => {
       setPrompt(null)
+      setSelected(new Set())
       setActionError(null)
       void invalidate()
     },
@@ -194,15 +392,16 @@ export function ServerFilesPage() {
       ),
   })
 
-  async function uploadFiles(list: FileList | null) {
-    if (!list?.length) {
+  async function uploadFiles(list: FileList | File[] | null) {
+    const filesToUpload = list ? Array.from(list) : []
+    if (!filesToUpload.length) {
       return
     }
 
     setUploading(true)
     setActionError(null)
     try {
-      for (const file of Array.from(list)) {
+      for (const file of filesToUpload) {
         await filesApi.upload(uuid, path, file)
       }
       await invalidate()
@@ -219,21 +418,137 @@ export function ServerFilesPage() {
   }
 
   const segments = path.split("/").filter(Boolean)
-  const entries = [...(files.data ?? [])].sort((a, b) =>
-    a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1
-  )
 
   const fullPath = (entry: RemoteFile) =>
     entry.path?.startsWith("/") ? entry.path : joinPath(path, entry.name)
+
+  const entries = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    const filtered = (files.data ?? []).filter(
+      (entry) => !term || entry.name.toLowerCase().includes(term)
+    )
+    if (!sorting) return filtered
+    const direction = sorting.direction === "asc" ? 1 : -1
+    return [...filtered].sort((a, b) => {
+      if (a.isDir !== b.isDir) return a.isDir ? -1 : 1
+      if (sorting.key === "size") return (a.size - b.size) * direction
+      if (sorting.key === "modified") {
+        return (
+          (a.modified ?? "").localeCompare(b.modified ?? "") * direction
+        )
+      }
+      return a.name.localeCompare(b.name) * direction
+    })
+  }, [files.data, query, sorting])
+
+  const selectedEntries = entries.filter((entry) =>
+    selected.has(fullPath(entry))
+  )
+  const allSelected =
+    entries.length > 0 && entries.every((entry) => selected.has(fullPath(entry)))
+  const someSelected =
+    !allSelected && entries.some((entry) => selected.has(fullPath(entry)))
+
+  function changeView(next: ViewMode) {
+    setView(next)
+    window.localStorage.setItem(VIEW_STORAGE_KEY, next)
+  }
+
+  const isCompact = view === "list-compact"
+  const isGrid = view.startsWith("grid")
+  const rowPad = isCompact ? "py-1.5" : "py-2 sm:py-3"
+
+  function toggleSort(key: SortKey) {
+    if (sorting?.key === key) {
+      if (sorting.direction === "asc") {
+        setSorting({ key, direction: "desc" })
+      } else {
+        setSorting(null)
+      }
+    } else {
+      setSorting({ key, direction: "asc" })
+    }
+  }
+
+  function sortIcon(key: SortKey) {
+    if (sorting?.key !== key) {
+      return <ChevronsUpDownIcon className="size-4 opacity-30" />
+    }
+    return sorting.direction === "asc" ? (
+      <ArrowUpIcon className="size-4 text-primary" />
+    ) : (
+      <ArrowDownIcon className="size-4 text-primary" />
+    )
+  }
+
+  function toggleSelected(entry: RemoteFile) {
+    const key = fullPath(entry)
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  // Simpfun updates the right-clicked row on mousedown.right, before the
+  // contextmenu event fires, so the menu already knows which entry/selection
+  // it applies to. Base UI forwards this handler onto the trigger element.
+  function handleAreaContextMenu(event: React.MouseEvent) {
+    if (event.button !== 2) return
+    const target = event.target as HTMLElement
+    const pathElement = target.closest("[data-file-path]")
+    const key = pathElement?.getAttribute("data-file-path")
+    const entry = key ? entries.find((item) => fullPath(item) === key) : undefined
+    if (!entry) {
+      setContextEntry(null)
+      return
+    }
+    // Keep an existing multi-selection when right-clicking a selected row;
+    // otherwise select just that row (mirrors handleAreaContextMenu in Simpfun).
+    setSelected((current) =>
+      current.has(fullPath(entry)) ? current : new Set([fullPath(entry)])
+    )
+    setContextEntry(entry)
+  }
+
+  const contextEntries = contextEntry
+    ? selected.has(fullPath(contextEntry))
+      ? entries.filter((entry) => selected.has(fullPath(entry)))
+      : [contextEntry]
+    : []
+
+  function menuActionsFor(entry: RemoteFile) {
+    const key = fullPath(entry)
+    return {
+      onOpen: () => openEntry(entry),
+      onEdit: () => setEditing({ entry, path: key }),
+      onDownload: () => void filesApi.download(uuid, key, entry.name),
+      onRename: () => openPrompt({ kind: "rename", entry }),
+      onDuplicate: () => openPrompt({ kind: "duplicate", entry }),
+      onMove: () => openPrompt({ kind: "move", entry }),
+      onCopy: () => openPrompt({ kind: "copy", entry }),
+      onDelete: () => openPrompt({ kind: "delete", entries: [entry] }),
+    }
+  }
+
+  function toggleAll() {
+    setSelected(() => {
+      if (allSelected) return new Set()
+      return new Set(entries.map(fullPath))
+    })
+  }
 
   function openPrompt(next: PromptState) {
     setPrompt(next)
     setPromptValue(
       next?.kind === "rename"
         ? next.entry.name
-        : next?.kind === "move" || next?.kind === "copy"
-          ? path
-          : ""
+        : next?.kind === "duplicate"
+          ? copyName(next.entry.name)
+          : next?.kind === "move" || next?.kind === "copy"
+            ? path
+            : ""
     )
   }
 
@@ -242,12 +557,15 @@ export function ServerFilesPage() {
       return
     }
 
-    if (prompt.kind === "mkdir") {
+    if (prompt.kind === "mkdir" || prompt.kind === "newfile") {
       const name = promptValue.trim()
       if (!name) {
         return
       }
-      action.mutate({ kind: "mkdir", path: joinPath(path, name) })
+      action.mutate({
+        kind: prompt.kind,
+        path: joinPath(path, name),
+      })
       return
     }
 
@@ -259,6 +577,20 @@ export function ServerFilesPage() {
       const from = fullPath(prompt.entry)
       action.mutate({
         kind: "rename",
+        from,
+        to: joinPath(parentPath(from), name),
+      })
+      return
+    }
+
+    if (prompt.kind === "duplicate") {
+      const name = promptValue.trim()
+      if (!name) {
+        return
+      }
+      const from = fullPath(prompt.entry)
+      action.mutate({
+        kind: "copy",
         from,
         to: joinPath(parentPath(from), name),
       })
@@ -283,11 +615,94 @@ export function ServerFilesPage() {
       return
     }
 
-    action.mutate({ kind: "delete", paths: [fullPath(prompt.entry)] })
+    action.mutate({ kind: "delete", paths: prompt.entries.map(fullPath) })
   }
 
+  function openEntry(entry: RemoteFile) {
+    if (entry.isDir) {
+      setPath(fullPath(entry))
+    } else {
+      setEditing({ entry, path: fullPath(entry) })
+      setDraft("")
+      setDirty(false)
+    }
+  }
+
+  async function downloadEntries(entriesToDownload: RemoteFile[]) {
+    for (const entry of entriesToDownload) {
+      if (!entry.isDir) {
+        await filesApi.download(uuid, fullPath(entry), entry.name)
+      }
+    }
+  }
+
+  function handleDragEnter(event: React.DragEvent) {
+    event.preventDefault()
+    if (!event.dataTransfer.types.includes("Files")) return
+    dragDepth.current += 1
+    setDragging(true)
+  }
+
+  function handleDragLeave(event: React.DragEvent) {
+    event.preventDefault()
+    dragDepth.current -= 1
+    if (dragDepth.current <= 0) {
+      dragDepth.current = 0
+      setDragging(false)
+    }
+  }
+
+  function handleDrop(event: React.DragEvent) {
+    event.preventDefault()
+    dragDepth.current = 0
+    setDragging(false)
+    void uploadFiles(event.dataTransfer.files)
+  }
+
+  const promptTitle =
+    prompt?.kind === "mkdir"
+      ? t("server.files.newFolderTitle")
+      : prompt?.kind === "newfile"
+        ? t("server.files.newFileTitle")
+        : prompt?.kind === "rename"
+          ? t("server.files.renameTitle")
+          : prompt?.kind === "move"
+            ? t("server.files.moveTitle")
+            : prompt?.kind === "copy"
+              ? t("server.files.copyTitle")
+              : prompt?.kind === "duplicate"
+                ? t("server.files.duplicateTitle")
+                : prompt?.kind === "delete"
+                  ? t("server.files.deleteTitle")
+                  : ""
+
+  const promptDescription =
+    prompt?.kind === "mkdir"
+      ? t("server.files.newFolderDescription")
+      : prompt?.kind === "newfile"
+        ? t("server.files.newFileDescription")
+        : prompt?.kind === "rename"
+          ? t("server.files.renameDescription", { name: prompt.entry.name })
+          : prompt?.kind === "move"
+            ? t("server.files.moveDescription", { name: prompt.entry.name })
+            : prompt?.kind === "copy"
+              ? t("server.files.copyDescription", { name: prompt.entry.name })
+              : prompt?.kind === "duplicate"
+                ? t("server.files.duplicateDescription", {
+                    name: prompt.entry.name,
+                  })
+                : prompt?.kind === "delete"
+                  ? prompt.entries.length === 1
+                    ? t("server.files.deleteDescription", {
+                        name: prompt.entries[0]?.name ?? "",
+                      })
+                    : t("server.files.deleteSelectedDescription", {
+                        count: prompt.entries.length,
+                      })
+                  : ""
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex h-full min-h-[28rem] flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-xl font-semibold tracking-tight">
           {t("server.files.title")}
@@ -297,220 +712,563 @@ export function ServerFilesPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setPath(parentPath(path))}
-          disabled={path === "/"}
-        >
-          <ArrowUpIcon />
-          {t("server.files.up")}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void files.refetch()}
-        >
-          <RefreshCwIcon />
-          {t("server.files.refresh")}
-        </Button>
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => openPrompt({ kind: "mkdir" })}
-          >
-            <FolderPlusIcon />
-            {t("server.files.newFolder")}
-          </Button>
-          <Button
-            size="sm"
-            disabled={uploading}
-            onClick={() => uploadInputRef.current?.click()}
-          >
-            {uploading ? <Spinner /> : <UploadIcon />}
-            {uploading ? t("server.files.uploading") : t("server.files.upload")}
-          </Button>
-          <input
-            ref={uploadInputRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={(event) => void uploadFiles(event.target.files)}
-          />
-        </div>
-      </div>
-
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            {segments.length === 0 ? (
-              <BreadcrumbPage>/</BreadcrumbPage>
-            ) : (
-              <button
-                type="button"
-                className="transition-colors hover:text-foreground"
-                onClick={() => setPath("/")}
-              >
-                /
-              </button>
-            )}
-          </BreadcrumbItem>
-          {segments.map((segment, index) => {
-            const segmentPath = "/" + segments.slice(0, index + 1).join("/")
-            const isLast = index === segments.length - 1
-            return (
-              <Fragment key={segmentPath}>
-                <BreadcrumbSeparator>
-                  <ChevronRightIcon />
-                </BreadcrumbSeparator>
-                <BreadcrumbItem>
-                  {isLast ? (
-                    <BreadcrumbPage>{segment}</BreadcrumbPage>
-                  ) : (
-                    <button
-                      type="button"
-                      className="transition-colors hover:text-foreground"
-                      onClick={() => setPath(segmentPath)}
-                    >
-                      {segment}
-                    </button>
-                  )}
-                </BreadcrumbItem>
-              </Fragment>
-            )
-          })}
-        </BreadcrumbList>
-      </Breadcrumb>
-
       {actionError && (
         <Alert variant="destructive">
           <AlertDescription>{actionError}</AlertDescription>
         </Alert>
       )}
 
-      {files.isLoading ? (
-        <LoadingState />
-      ) : files.isError ? (
-        <ErrorState
-          message={
-            files.error instanceof Error ? files.error.message : undefined
-          }
-          onRetry={() => void files.refetch()}
-        />
-      ) : entries.length === 0 ? (
-        <EmptyState title={t("server.files.empty")} />
-      ) : (
-        <div className="rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("server.files.name")}</TableHead>
-                <TableHead className="w-24">{t("server.files.size")}</TableHead>
-                <TableHead className="hidden w-44 sm:table-cell">
-                  {t("server.files.modified")}
-                </TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {entries.map((entry) => (
-                <TableRow key={entry.name}>
-                  <TableCell className="max-w-0">
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-2 truncate text-left hover:underline"
-                      onClick={() => {
-                        if (entry.isDir) {
-                          setPath(fullPath(entry))
-                        } else {
-                          setEditing({ entry, path: fullPath(entry) })
-                          setDraft("")
-                          setDirty(false)
-                        }
-                      }}
-                    >
-                      {entry.isDir ? (
-                        <FolderIcon className="size-4 shrink-0 text-primary" />
-                      ) : (
-                        <FileIcon className="size-4 shrink-0 text-muted-foreground" />
-                      )}
-                      <span className="truncate">{entry.name}</span>
-                    </button>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {entry.isDir ? "—" : formatBytes(entry.size)}
-                  </TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">
-                    {formatDateTime(entry.modified)}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={<Button variant="ghost" size="icon-sm" />}
-                      >
-                        <MoreHorizontalIcon />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {!entry.isDir && (
-                          <>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                setEditing({ entry, path: fullPath(entry) })
-                              }
-                            >
-                              <PencilIcon />
-                              {t("server.files.edit")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                void filesApi.download(
-                                  uuid,
-                                  fullPath(entry),
-                                  entry.name
-                                )
-                              }
-                            >
-                              <DownloadIcon />
-                              {t("server.files.download")}
-                            </DropdownMenuItem>
-                          </>
+      <div
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-background ring-1 ring-foreground/10"
+        onDragEnter={handleDragEnter}
+        onDragOver={(event) => event.preventDefault()}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        <div className="flex items-center justify-between gap-2 border-b bg-muted/20 p-2">
+          <div className="flex min-w-0 items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title={t("server.files.up")}
+              aria-label={t("server.files.up")}
+              disabled={path === "/"}
+              onClick={() => setPath(parentPath(path))}
+            >
+              <ArrowUpIcon />
+            </Button>
+            <Breadcrumb className="min-w-0">
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  {segments.length === 0 ? (
+                    <BreadcrumbPage className={CRUMB_BOX}>
+                      <HardDriveIcon className="size-3.5" />
+                    </BreadcrumbPage>
+                   ) : (
+                       <BreadcrumbLink
+                         render={
+                           <Button
+                             variant="ghost"
+                             size="sm"
+                             onClick={() => setPath("/")}
+                           />
+                         }
+                       >
+                        <HardDriveIcon className="size-3.5" />
+                      </BreadcrumbLink>
+                    )}
+                </BreadcrumbItem>
+                {segments.map((segment, index) => {
+                  const segmentPath = "/" + segments.slice(0, index + 1).join("/")
+                  const isLast = index === segments.length - 1
+                  return (
+                    <Fragment key={segmentPath}>
+                      <BreadcrumbSeparator>
+                        <ChevronRightIcon />
+                      </BreadcrumbSeparator>
+                      <BreadcrumbItem>
+                        {isLast ? (
+                         <BreadcrumbPage className={CRUMB_BOX}>
+                           {segment}
+                         </BreadcrumbPage>
+                        ) : (
+                          <BreadcrumbLink
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setPath(segmentPath)}
+                              />
+                            }
+                          >
+                            {segment}
+                          </BreadcrumbLink>
                         )}
-                        <DropdownMenuItem
-                          onClick={() => openPrompt({ kind: "rename", entry })}
-                        >
-                          <PencilIcon />
-                          {t("server.files.rename")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => openPrompt({ kind: "move", entry })}
-                        >
-                          <FolderIcon />
-                          {t("server.files.move")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => openPrompt({ kind: "copy", entry })}
-                        >
-                          <DownloadIcon />
-                          {t("server.files.copy")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onClick={() => openPrompt({ kind: "delete", entry })}
-                        >
-                          <Trash2Icon />
-                          {t("server.files.delete")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                      </BreadcrumbItem>
+                    </Fragment>
+                  )
+                })}
+              </BreadcrumbList>
+            </Breadcrumb>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <div className="relative hidden sm:block">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("server.files.search")}
+                className="h-8 w-40 pr-8 pl-8 lg:w-56"
+              />
+               {query && (
+                 <Button
+                   variant="ghost"
+                   size="icon-xs"
+                   aria-label={t("common.cancel")}
+                   className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground"
+                   onClick={() => setQuery("")}
+                 >
+                   <XIcon className="size-3.5" />
+                 </Button>
+               )}
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title={t("server.files.view")}
+                    aria-label={t("server.files.view")}
+                  />
+                }
+              >
+                {VIEW_MODE_META[view].icon === "list" ? (
+                  <ListIcon />
+                ) : VIEW_MODE_META[view].icon === "list-compact" ? (
+                  <ListCollapseIcon />
+                ) : (
+                  <LayoutGridIcon />
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+                <DropdownMenuRadioGroup
+                  value={view}
+                  onValueChange={(value) => changeView(value as ViewMode)}
+                >
+                  {VIEW_MODES.map((mode) => (
+                    <DropdownMenuRadioItem key={mode} value={mode}>
+                      {VIEW_MODE_META[mode].icon === "list" ? (
+                        <ListIcon />
+                      ) : VIEW_MODE_META[mode].icon === "list-compact" ? (
+                        <ListCollapseIcon />
+                      ) : (
+                        <LayoutGridIcon />
+                      )}
+                      {t(VIEW_MODE_META[mode].labelKey as any)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+             <Separator
+               orientation="vertical"
+               className="mx-1 hidden h-6 sm:block"
+             />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title={t("server.files.refresh")}
+              aria-label={t("server.files.refresh")}
+              disabled={files.isFetching}
+              onClick={() => void files.refetch()}
+            >
+              <RefreshCwIcon className={cn(files.isFetching && "animate-spin")} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title={t("server.files.newFolder")}
+              aria-label={t("server.files.newFolder")}
+              onClick={() => openPrompt({ kind: "mkdir" })}
+            >
+              <FolderPlusIcon />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title={t("server.files.newFile")}
+              aria-label={t("server.files.newFile")}
+              onClick={() => openPrompt({ kind: "newfile" })}
+            >
+              <FilePlusIcon />
+            </Button>
+            <Button
+              size="sm"
+              disabled={uploading}
+              onClick={() => uploadInputRef.current?.click()}
+            >
+              {uploading ? <Spinner /> : <UploadIcon />}
+              <span className="hidden sm:inline">
+                {uploading ? t("server.files.uploading") : t("server.files.upload")}
+              </span>
+            </Button>
+            <input
+              ref={uploadInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(event) => void uploadFiles(event.target.files)}
+            />
+          </div>
         </div>
-      )}
+
+        <ContextMenu>
+          <ContextMenuTrigger
+            className="min-h-0 flex-1 overflow-auto"
+            onMouseDown={handleAreaContextMenu}
+          >
+            {files.isLoading ? (
+              <LoadingState />
+            ) : files.isError ? (
+              <ErrorState
+                message={
+                  files.error instanceof Error ? files.error.message : undefined
+                }
+                onRetry={() => void files.refetch()}
+              />
+            ) : entries.length === 0 ? (
+              <EmptyState
+                title={query ? t("server.files.searchEmpty") : t("server.files.empty")}
+              />
+            ) : !isGrid ? (
+              <Table className="min-w-max">
+              <TableHeader className="sticky top-0 z-10 bg-muted/40 text-sm font-semibold text-foreground">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className={cn("w-10", rowPad)}>
+                    <Checkbox
+                      aria-label={t("server.files.selectAll")}
+                      checked={allSelected}
+                      indeterminate={someSelected}
+                      onCheckedChange={toggleAll}
+                    />
+                  </TableHead>
+                  <TableHead className={cn("min-w-0", rowPad)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="-ml-1.5 gap-1 text-sm font-semibold"
+                      onClick={() => toggleSort("name")}
+                    >
+                      {t("server.files.name")}
+                      {sortIcon("name")}
+                    </Button>
+                  </TableHead>
+                  <TableHead className={cn("w-24 text-right", rowPad)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="ml-auto flex gap-1 text-sm font-semibold"
+                      onClick={() => toggleSort("size")}
+                    >
+                      {t("server.files.size")}
+                      {sortIcon("size")}
+                    </Button>
+                  </TableHead>
+                  <TableHead className={cn("hidden w-44 sm:table-cell", rowPad)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="-ml-1.5 gap-1 text-sm font-semibold"
+                      onClick={() => toggleSort("modified")}
+                    >
+                      {t("server.files.modified")}
+                      {sortIcon("modified")}
+                    </Button>
+                  </TableHead>
+                  <TableHead className={cn("w-10", rowPad)} />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {entries.map((entry) => {
+                  const key = fullPath(entry)
+                  const isSelected = selected.has(key)
+                  return (
+                    <TableRow
+                      key={key}
+                      data-file-path={key}
+                      data-state={isSelected ? "selected" : undefined}
+                      className="group text-sm"
+                    >
+                      <TableCell className={cn("w-10", rowPad)}>
+                        <Checkbox
+                          aria-label={t("server.files.select")}
+                          checked={isSelected}
+                          onCheckedChange={() => toggleSelected(entry)}
+                        />
+                      </TableCell>
+                      <TableCell className={cn("min-w-0", rowPad)}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="grid h-auto w-full grid-cols-[auto_1fr] items-center gap-3 justify-start text-left font-normal"
+                          onClick={() => openEntry(entry)}
+                        >
+                          <span className="flex w-6 shrink-0 items-center justify-center">
+                            <FileTypeIcon
+                              entry={entry}
+                              className={isCompact ? "size-5" : "size-5 sm:size-6"}
+                            />
+                          </span>
+                          <span className="truncate font-medium text-sm group-hover:text-primary sm:text-base">
+                            {entry.name}
+                          </span>
+                        </Button>
+                      </TableCell>
+                      <TableCell className={cn("w-24 text-right text-xs text-muted-foreground", rowPad)}>
+                        {entry.isDir ? "—" : formatBytes(entry.size)}
+                      </TableCell>
+                      <TableCell className={cn("hidden w-44 text-xs text-muted-foreground sm:table-cell", rowPad)}>
+                        {formatDateTime(entry.modified)}
+                      </TableCell>
+                      <TableCell className={cn("w-10", rowPad)}>
+                        <div className="flex justify-center">
+                          <RowActions
+                            entry={entry}
+                            t={t}
+                            onEdit={() => setEditing({ entry, path: key })}
+                            onDownload={() =>
+                              void filesApi.download(uuid, key, entry.name)
+                            }
+                            onRename={() => openPrompt({ kind: "rename", entry })}
+                            onDuplicate={() =>
+                              openPrompt({ kind: "duplicate", entry })
+                            }
+                            onMove={() => openPrompt({ kind: "move", entry })}
+                            onCopy={() => openPrompt({ kind: "copy", entry })}
+                            onDelete={() => openPrompt({ kind: "delete", entries: [entry] })}
+                          />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          ) : (
+            <div
+              className={cn(
+                "grid gap-4 p-4 content-start",
+                GRID_CLASSES[view as Exclude<ViewMode, "list" | "list-compact">]
+              )}
+            >
+              {entries.map((entry) => {
+                const key = fullPath(entry)
+                const isSelected = selected.has(key)
+                const gridSm = view === "grid-sm"
+                return (
+                  <Card
+                    key={key}
+                    data-file-path={key}
+                    className={cn(
+                      "group relative aspect-square cursor-pointer justify-center shadow-sm transition-all hover:ring-primary/50 hover:shadow-md",
+                      gridSm ? "p-2 sm:p-3" : "p-3 sm:p-4",
+                      isSelected && "bg-primary/5 ring-2 ring-primary"
+                    )}
+                    onClick={() => openEntry(entry)}
+                  >
+                    <div
+                      className="absolute top-2 left-2 opacity-60 group-hover:opacity-100"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <Checkbox
+                        aria-label={t("server.files.select")}
+                        checked={isSelected}
+                        onCheckedChange={() => toggleSelected(entry)}
+                      />
+                    </div>
+                    <div
+                      className="absolute top-1 right-1"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <RowActions
+                        entry={entry}
+                        t={t}
+                        onEdit={() => setEditing({ entry, path: key })}
+                        onDownload={() =>
+                          void filesApi.download(uuid, key, entry.name)
+                        }
+                        onRename={() => openPrompt({ kind: "rename", entry })}
+                        onDuplicate={() =>
+                          openPrompt({ kind: "duplicate", entry })
+                        }
+                        onMove={() => openPrompt({ kind: "move", entry })}
+                        onCopy={() => openPrompt({ kind: "copy", entry })}
+                        onDelete={() => openPrompt({ kind: "delete", entries: [entry] })}
+                      />
+                    </div>
+                    <FileTypeIcon
+                      entry={entry}
+                      className={cn(
+                        "shrink-0 transition-transform group-hover:scale-110",
+                        gridSm
+                          ? "mb-1 size-8 sm:mb-2 sm:size-10"
+                          : "mb-2 size-10 sm:mb-3 sm:size-12"
+                      )}
+                    />
+                    <span
+                      className={cn(
+                        "w-full truncate text-center font-medium",
+                        gridSm ? "text-[10px] sm:text-xs" : "text-xs sm:text-sm"
+                      )}
+                    >
+                      {entry.name}
+                    </span>
+                    {!gridSm && (
+                      <span className="mt-1 flex items-center justify-center gap-1 text-[10px] text-muted-foreground sm:text-[11px]">
+                        <HardDriveIcon className="size-3" />
+                        {entry.isDir
+                          ? t("server.files.folder")
+                          : formatBytes(entry.size)}
+                      </span>
+                    )}
+                  </Card>
+                )
+              })}
+            </div>
+          )}
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            {contextEntries.length > 0 ? (
+              <>
+                <ContextMenuItem
+                  disabled={contextEntries.length !== 1}
+                  onSelect={() => menuActionsFor(contextEntries[0]!).onOpen()}
+                >
+                  {contextEntry?.isDir ? <FolderIcon /> : <PencilIcon />}
+                  {contextEntry?.isDir
+                    ? t("server.files.open")
+                    : t("server.files.edit")}
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                  disabled={contextEntries.length !== 1}
+                  onSelect={() => menuActionsFor(contextEntry!).onDuplicate()}
+                >
+                  <CopyIcon />
+                  {t("server.files.duplicate")}
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={contextEntries.length !== 1}
+                  onSelect={() => menuActionsFor(contextEntry!).onRename()}
+                >
+                  <PencilIcon />
+                  {t("server.files.rename")}
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={contextEntries.length !== 1}
+                  onSelect={() => menuActionsFor(contextEntry!).onMove()}
+                >
+                  <FolderIcon />
+                  {t("server.files.move")}
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={contextEntries.length !== 1}
+                  onSelect={() => menuActionsFor(contextEntry!).onCopy()}
+                >
+                  <CopyIcon />
+                  {t("server.files.copy")}
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                  disabled={contextEntries.length !== 1 || !!contextEntry?.isDir}
+                  onSelect={() => menuActionsFor(contextEntry!).onDownload()}
+                >
+                  <DownloadIcon />
+                  {t("server.files.download")}
+                </ContextMenuItem>
+                <ContextMenuItem
+                  variant="destructive"
+                  onSelect={() =>
+                    openPrompt({ kind: "delete", entries: contextEntries })
+                  }
+                >
+                  <Trash2Icon />
+                  {contextEntries.length > 1
+                    ? `${t("server.files.delete")} (${contextEntries.length})`
+                    : t("server.files.delete")}
+                </ContextMenuItem>
+              </>
+            ) : (
+              <>
+                <ContextMenuItem onSelect={() => openPrompt({ kind: "newfile" })}>
+                  <FilePlusIcon />
+                  {t("server.files.newFile")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => openPrompt({ kind: "mkdir" })}>
+                  <FolderPlusIcon />
+                  {t("server.files.newFolder")}
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                  onSelect={() => uploadInputRef.current?.click()}
+                >
+                  <UploadIcon />
+                  {t("server.files.upload")}
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={() => void files.refetch()}>
+                  <RefreshCwIcon />
+                  {t("server.files.refresh")}
+                </ContextMenuItem>
+              </>
+            )}
+          </ContextMenuContent>
+        </ContextMenu>
+
+        {dragging && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-background/70 backdrop-blur-[2px]">
+            <Card className="flex items-center gap-4 rounded-3xl border-2 border-dashed border-primary p-8 shadow-2xl">
+              <div className="flex size-16 items-center justify-center rounded-full bg-primary/10">
+                <UploadIcon className="size-8 animate-bounce text-primary" />
+              </div>
+              <p className="font-medium">{t("server.files.dropToUpload")}</p>
+            </Card>
+          </div>
+        )}
+
+        {selectedEntries.length > 0 &&
+          createPortal(
+            <div
+              className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-2xl bg-background/95 px-3 py-2 shadow-xl ring-1 ring-foreground/10 backdrop-blur"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <Badge variant="secondary" className="mr-1">
+                {t("server.files.selectedCount", { count: selectedEntries.length })}
+              </Badge>
+              <Separator orientation="vertical" className="mx-1 h-6" />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title={t("server.files.download")}
+                onClick={() => void downloadEntries(selectedEntries)}
+              >
+                <DownloadIcon />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title={t("server.files.rename")}
+                onClick={() =>
+                  openPrompt({ kind: "rename", entry: selectedEntries[0]! })
+                }
+                disabled={selectedEntries.length !== 1}
+              >
+                <PencilIcon />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title={t("server.files.delete")}
+                className="text-destructive"
+                onClick={() => openPrompt({ kind: "delete", entries: selectedEntries })}
+              >
+                <Trash2Icon />
+              </Button>
+              <Separator orientation="vertical" className="mx-1 h-6" />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title={t("server.files.clearSelection")}
+                onClick={() => setSelected(new Set())}
+              >
+                <XIcon />
+              </Button>
+            </div>,
+            document.body
+          )}
+      </div>
 
       <Dialog
         open={prompt !== null}
@@ -518,37 +1276,8 @@ export function ServerFilesPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {prompt?.kind === "mkdir"
-                ? t("server.files.newFolderTitle")
-                : prompt?.kind === "rename"
-                  ? t("server.files.renameTitle")
-                  : prompt?.kind === "move"
-                    ? t("server.files.moveTitle")
-                    : prompt?.kind === "copy"
-                      ? t("server.files.copyTitle")
-                      : t("server.files.deleteTitle")}
-            </DialogTitle>
-            <DialogDescription>
-              {prompt?.kind === "mkdir"
-                ? t("server.files.newFolderDescription")
-                : prompt?.kind === "rename"
-                  ? t("server.files.renameDescription", {
-                      name: prompt.entry.name,
-                    })
-                  : prompt?.kind === "move"
-                    ? t("server.files.moveDescription", {
-                        name: prompt.entry.name,
-                      })
-                    : prompt?.kind === "copy"
-                      ? t("server.files.copyDescription", {
-                          name: prompt.entry.name,
-                        })
-                      : t("server.files.deleteDescription", {
-                          name:
-                            prompt?.kind === "delete" ? prompt.entry.name : "",
-                        })}
-            </DialogDescription>
+            <DialogTitle>{promptTitle}</DialogTitle>
+            <DialogDescription>{promptDescription}</DialogDescription>
           </DialogHeader>
           {prompt?.kind !== "delete" && (
             <Input
@@ -656,5 +1385,73 @@ export function ServerFilesPage() {
         </SheetContent>
       </Sheet>
     </div>
+  )
+}
+
+function RowActions({
+  entry,
+  t,
+  onEdit,
+  onDownload,
+  onRename,
+  onDuplicate,
+  onMove,
+  onCopy,
+  onDelete,
+}: {
+  entry: RemoteFile
+  t: TFunction<"translation">
+  onEdit: () => void
+  onDownload: () => void
+  onRename: () => void
+  onDuplicate: () => void
+  onMove: () => void
+  onCopy: () => void
+  onDelete: () => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon-sm" />}
+      >
+        <MoreHorizontalIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {!entry.isDir && (
+          <>
+            <DropdownMenuItem onClick={onEdit}>
+              <PencilIcon />
+              {t("server.files.edit")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onDownload}>
+              <DownloadIcon />
+              {t("server.files.download")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem onClick={onRename}>
+          <PencilIcon />
+          {t("server.files.rename")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onDuplicate}>
+          <CopyIcon />
+          {t("server.files.duplicate")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onMove}>
+          <FolderIcon />
+          {t("server.files.move")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onCopy}>
+          <CopyIcon />
+          {t("server.files.copy")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onClick={onDelete}>
+          <Trash2Icon />
+          {t("server.files.delete")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

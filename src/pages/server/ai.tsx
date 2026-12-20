@@ -335,29 +335,7 @@ export function ServerAiPage() {
             {t("server.ai.description")}
           </p>
         </div>
-        <div className="flex items-center gap-2 md:hidden">
-          {rows.length > 0 && (
-            <Select
-              value={sessionId}
-              items={sessionItems}
-              onValueChange={(value) => setSessionId(value ?? "")}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-40"
-                aria-label={t("server.ai.selectSession")}
-              >
-                <SelectValue placeholder={t("server.ai.selectSession")} />
-              </SelectTrigger>
-              <SelectContent>
-                {sessionItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+        <div className="flex items-center gap-2">
           <Button
             variant="outline"
             size="icon-sm"
@@ -367,14 +345,38 @@ export function ServerAiPage() {
           >
             {sessions.isFetching ? <Spinner /> : <RefreshCwIcon />}
           </Button>
-          <Button
-            size="icon-sm"
-            aria-label={t("server.ai.newSession")}
-            disabled={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {create.isPending ? <Spinner /> : <PlusIcon />}
-          </Button>
+          <div className="flex items-center gap-2 md:hidden">
+            {rows.length > 0 && (
+              <Select
+                value={sessionId}
+                items={sessionItems}
+                onValueChange={(value) => setSessionId(value ?? "")}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-40"
+                  aria-label={t("server.ai.selectSession")}
+                >
+                  <SelectValue placeholder={t("server.ai.selectSession")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {sessionItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <Button
+              size="icon-sm"
+              aria-label={t("server.ai.newSession")}
+              disabled={create.isPending}
+              onClick={() => create.mutate()}
+            >
+              {create.isPending ? <Spinner /> : <PlusIcon />}
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -386,7 +388,7 @@ export function ServerAiPage() {
 
       <div className="flex min-h-0 flex-1 gap-4">
         <aside className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-lg border md:flex">
-          <div className="border-b p-2">
+          <div className="p-2">
             <Button
               variant="outline"
               size="sm"
@@ -437,18 +439,6 @@ export function ServerAiPage() {
                 })}
               </div>
             )}
-          </div>
-          <div className="border-t p-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full justify-start"
-              disabled={sessions.isFetching}
-              onClick={() => void sessions.refetch()}
-            >
-              {sessions.isFetching ? <Spinner /> : <RefreshCwIcon />}
-              {t("common.refresh")}
-            </Button>
           </div>
         </aside>
 

@@ -47,6 +47,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -59,6 +64,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarSeparator,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { Switch } from "@/components/ui/switch"
@@ -104,6 +110,7 @@ export function ServerLayout() {
 
   const updateExpertMode = (value: boolean) => {
     setExpertMode(value)
+    window.dispatchEvent(new CustomEvent("cubedock:expert-mode", { detail: value }))
     try {
       const stored = localStorage.getItem("ui")
       const parsed = stored ? JSON.parse(stored) : {}
@@ -416,46 +423,75 @@ export function ServerLayout() {
             )}
           </AnimatePresence>
         </SidebarContent>
-        <SidebarFooter className="group-data-[collapsible=icon]:hidden">
-          <div className="flex items-center justify-between gap-2 px-2">
-            <span
-              className="flex items-center gap-1.5 text-xs text-muted-foreground"
-              title={t("server.expertModeHint")}
+        <SidebarSeparator />
+        <SidebarFooter>
+          {/* Expert mode: one nav-style button. Icon stays, label collapses with
+              max-width/opacity like every other nav item; click opens a popover. */}
+          <Popover>
+            <PopoverTrigger
+              openOnHover
+              delay={200}
+              closeDelay={150}
+              render={
+                <SidebarMenuButton
+                  aria-label={t("server.expertMode")}
+                />
+              }
             >
-              <SlidersHorizontalIcon className="size-3.5" />
-              {t("server.expertMode")}
-            </span>
-            <Switch
-              size="sm"
-              checked={expertMode}
-              aria-label={t("server.expertMode")}
-              onCheckedChange={(checked) => updateExpertMode(Boolean(checked))}
-            />
+              <SlidersHorizontalIcon />
+              <span className="min-w-0 truncate transition-[max-width,opacity] duration-200 ease-linear group-data-[collapsible=icon]:max-w-0 group-data-[collapsible=icon]:opacity-0">
+                {t("server.expertMode")}
+              </span>
+            </PopoverTrigger>
+            <PopoverContent side="right" align="start" className="w-60">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-sm font-medium">
+                    {t("server.expertMode")}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("server.expertModeHint")}
+                  </span>
+                </div>
+                <Switch
+                  size="sm"
+                  checked={expertMode}
+                  aria-label={t("server.expertMode")}
+                  onCheckedChange={(checked) =>
+                    updateExpertMode(Boolean(checked))
+                  }
+                />
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {/* Expanded only: address / copy feedback */}
+          <div className="flex flex-col gap-2 group-data-[collapsible=icon]:hidden">
+            {address && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="justify-between"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(address)
+                  setCopied(true)
+                  window.setTimeout(() => setCopied(false), 1500)
+                }}
+              >
+                <span className="truncate font-mono text-xs">{address}</span>
+                <CopyIcon />
+              </Button>
+            )}
+            {copied && (
+              <span className="text-xs text-muted-foreground">
+                {t("server.addressCopied")}
+              </span>
+            )}
           </div>
-          {address && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="justify-between"
-              onClick={async () => {
-                await navigator.clipboard.writeText(address)
-                setCopied(true)
-                window.setTimeout(() => setCopied(false), 1500)
-              }}
-            >
-              <span className="truncate font-mono text-xs">{address}</span>
-              <CopyIcon />
-            </Button>
-          )}
-          {copied && (
-            <span className="text-xs text-muted-foreground">
-              {t("server.addressCopied")}
-            </span>
-          )}
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header className="flex h-14 shrink-0 flex-wrap items-center gap-2 border-b px-3 md:px-4">
+        <header className="sticky top-0 z-40 flex h-14 shrink-0 flex-wrap items-center gap-2 border-b bg-background/80 px-3 backdrop-blur md:px-4">
           <SidebarTrigger />
           <span className="truncate text-sm font-medium">{server.name}</span>
           <StatusBadge status={server.status} />
@@ -499,8 +535,16 @@ export function ServerLayout() {
             </Alert>
           </div>
         )}
-        <main className="flex-1 p-4 md:p-6">
-          <motion.div key={pathname} {...enterMotion(Boolean(reduceMotion))}>
+        <main className="flex flex-1 flex-col p-4 md:p-6">
+          <motion.div
+            key={
+              pathname.startsWith(`/servers/${uuid}/mgmt-panels`)
+                ? `/servers/${uuid}/mgmt-panels`
+                : pathname
+            }
+            {...enterMotion(Boolean(reduceMotion))}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             <Outlet />
           </motion.div>
         </main>
@@ -573,15 +617,16 @@ function ServerSwitcher({
           <SidebarMenuButton
             aria-label={server.name}
             title={server.name}
-            className="h-auto gap-2 rounded-lg border bg-sidebar-accent/50 p-[5px] hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+            className="h-auto gap-2 rounded-lg border bg-sidebar-accent/50 py-[5px] pr-[5px] pl-[9px] hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-1!"
+            data-sidebar="menu-button"
           />
         }
       >
         <ServerStatusIcon status={server.status} active />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium group-data-[collapsible=icon]:hidden">
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {server.name}
         </span>
-        <ChevronsUpDownIcon className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+        <ChevronsUpDownIcon className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"

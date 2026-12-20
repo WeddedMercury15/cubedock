@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "@tanstack/react-router"
-import { RefreshCwIcon, SearchIcon, UserIcon } from "lucide-react"
+import { SearchIcon, UserIcon } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -48,7 +48,7 @@ export function ServerPlayersPage() {
   const params = useParams({ strict: false }) as { uuid?: string }
   const uuid = params.uuid ?? ""
   const queryClient = useQueryClient()
-  const [world, setWorld] = useState("")
+  const [world] = useState("")
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState<PlayerInfo | null>(null)
   const [tab, setTab] = useState("inventory")
@@ -108,7 +108,6 @@ export function ServerPlayersPage() {
       setError(cause instanceof Error ? cause.message : t("error.generic")),
   })
 
-  const worlds = players.data?.worlds ?? []
   const rows = (players.data?.players ?? []).filter((player) => {
     const name = player.name ?? player.username ?? ""
     return name.toLowerCase().includes(query.trim().toLowerCase())
@@ -154,41 +153,6 @@ export function ServerPlayersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-xl font-semibold tracking-tight">
-            {t("server.players.title")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("server.players.description")}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {worlds.length > 1 && (
-            <select
-              value={world || players.data?.world || ""}
-              className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
-              onChange={(event) => setWorld(event.target.value)}
-            >
-              {worlds.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={players.isFetching}
-            onClick={() => void players.refetch()}
-          >
-            {players.isFetching ? <Spinner /> : <RefreshCwIcon />}
-            {t("common.refresh")}
-          </Button>
-        </div>
-      </div>
-
       <div className="relative max-w-sm">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input

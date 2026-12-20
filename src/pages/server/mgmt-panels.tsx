@@ -7,9 +7,11 @@ import {
   RefreshCwIcon,
   Trash2Icon,
 } from "lucide-react"
+import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { AlertAction, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -28,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useI18n, type MessageKey } from "@/i18n"
 import {
   mgmtPanelsApi,
@@ -58,7 +61,12 @@ export function ServerMgmtPanelsPage() {
   const uuid = params.uuid ?? ""
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const [selected, setSelected] = useState(params.panelId ?? "")
+  // The selected panel is derived from the URL so clicking a tab updates the
+  // content in the same render as the navigation. Keeping a mirrored useState
+  // here caused a race: setSelected() ran, but the sync effect below restored
+  // the old panel from localStorage before the URL change settled, so the
+  // first click only changed the URL and the second click actually switched.
+  const selected = params.panelId ?? ""
   const [catalogOpen, setCatalogOpen] = useState(false)
   const [removing, setRemoving] = useState<MgmtPanel | null>(null)
   const [message, setMessage] = useState("")
@@ -67,6 +75,14 @@ export function ServerMgmtPanelsPage() {
   const [frameLoading, setFrameLoading] = useState(false)
   const [frameError, setFrameError] = useState("")
   const [frameNonce, setFrameNonce] = useState(0)
+  const [focusMode, setFocusMode] = useState(false)
+  const [openListGuideDismissed, setOpenListGuideDismissed] = useState(() => {
+    try {
+      return localStorage.getItem("np:mgmt-openlist-guide-dismissed") === "1"
+    } catch {
+      return false
+    }
+  })
 
   const panels = useQuery({
     queryKey: ["server", uuid, "mgmt-panels"],
@@ -111,14 +127,38 @@ export function ServerMgmtPanelsPage() {
 
   useEffect(() => {
     if (selected && installed.some((panel) => panel.id === selected)) {
+      try {
+        localStorage.setItem(`np:mgmt-panel:last:${uuid}`, selected)
+      } catch {
+        // ignore storage failures
+      }
       return
     }
-    if (installed.length > 0) {
-      setSelected(installed[0].id)
-    } else {
-      setSelected("")
+    if (installed.length === 0) {
+      return
     }
-  }, [installed, selected])
+    let next = installed[0].id
+    try {
+      const stored = localStorage.getItem(`np:mgmt-panel:last:${uuid}`)
+      if (stored && installed.some((panel) => panel.id === stored)) {
+        next = stored
+      }
+    } catch {
+      // ignore storage failures
+    }
+    try {
+      localStorage.setItem(`np:mgmt-panel:last:${uuid}`, next)
+    } catch {
+      // ignore storage failures
+    }
+    if (next !== params.panelId) {
+      void navigate({
+        to: "/servers/$uuid/mgmt-panels/{-$panelId}",
+        params: { uuid, panelId: next },
+        replace: true,
+      })
+    }
+  }, [installed, selected, navigate, params.panelId, uuid])
 
   useEffect(() => {
     const panel = active
@@ -200,7 +240,11 @@ export function ServerMgmtPanelsPage() {
       setCatalogOpen(false)
       showResult(result, t("server.mgmtPanels.installed"))
       await invalidate()
-      setSelected(variables.panel.id)
+      void navigate({
+        to: "/servers/$uuid/mgmt-panels/{-$panelId}",
+        params: { uuid, panelId: variables.panel.id },
+        replace: true,
+      })
     },
     onError: (cause) => {
       setMessage(
@@ -252,13 +296,26 @@ export function ServerMgmtPanelsPage() {
   })
 
   function selectPanel(panel: MgmtPanel) {
-    setSelected(panel.id)
     setMessage("")
+    try {
+      localStorage.setItem(`np:mgmt-panel:last:${uuid}`, panel.id)
+    } catch {
+      // ignore storage failures
+    }
     void navigate({
       to: "/servers/$uuid/mgmt-panels/{-$panelId}",
       params: { uuid, panelId: panel.id },
       replace: true,
     })
+  }
+
+  function dismissOpenListGuide() {
+    setOpenListGuideDismissed(true)
+    try {
+      localStorage.setItem("np:mgmt-openlist-guide-dismissed", "1")
+    } catch {
+      // ignore storage failures
+    }
   }
 
   function panelName(panel: MgmtPanel) {
@@ -297,7 +354,7 @@ export function ServerMgmtPanelsPage() {
     : undefined
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cn("flex flex-col gap-4", focusMode && "fixed inset-0 z-50 bg-background p-4 overflow-auto")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-xl font-semibold tracking-tight">
@@ -307,10 +364,29 @@ export function ServerMgmtPanelsPage() {
             {t("server.mgmtPanels.subtitle")}
           </p>
         </div>
-        <Button size="sm" onClick={() => setCatalogOpen(true)}>
-          <PlusIcon />
-          {t("server.mgmtPanels.openCatalog")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {active && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFocusMode((value) => !value)}
+              aria-label={
+                focusMode
+                  ? t("server.focus.exit")
+                  : t("server.focus.enter")
+              }
+            >
+              {focusMode ? <Minimize2Icon /> : <Maximize2Icon />}
+              {focusMode
+                ? t("server.focus.exit")
+                : t("server.focus.enter")}
+            </Button>
+          )}
+          <Button size="sm" onClick={() => setCatalogOpen(true)}>
+            <PlusIcon />
+            {t("server.mgmtPanels.openCatalog")}
+          </Button>
+        </div>
       </div>
 
       {message && (
@@ -337,28 +413,56 @@ export function ServerMgmtPanelsPage() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1 rounded-lg border p-1">
-              {installed.map((panel) => (
-                <button
-                  key={panel.id}
-                  type="button"
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors",
-                    active?.id === panel.id
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                  onClick={() => selectPanel(panel)}
-                >
-                  {panelName(panel)}
-                  {panel.kind === "external" && (
-                    <span className="text-[10px] opacity-70">
-                      {t("server.mgmtPanels.kindExternal")}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              value={active?.id ?? ""}
+              onValueChange={(value) => {
+                const panel = installed.find((item) => item.id === value)
+                if (panel) selectPanel(panel)
+              }}
+            >
+              <TabsList variant="line">
+                {installed.map((panel) => (
+                  <TabsTrigger key={panel.id} value={panel.id}>
+                    {panelName(panel)}
+                    {panel.kind === "external" && (
+                      <span className="text-[10px] opacity-70">
+                        {t("server.mgmtPanels.kindExternal")}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            {!openListGuideDismissed && active?.id === "openlist" && (
+              <Alert className="mb-3">
+                <AlertTitle>
+                  {t("server.mgmtPanels.openlist.guideTitle")}
+                </AlertTitle>
+                <AlertDescription className="whitespace-pre-wrap">
+                  {t("server.mgmtPanels.openlist.guideBody")}
+                </AlertDescription>
+                <AlertAction>
+                  <div className="flex items-center gap-2">
+                    <a
+                      className="text-sm underline"
+                      href="https://api.oplist.org"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {t("server.mgmtPanels.openlist.guideLink")}
+                    </a>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={dismissOpenListGuide}
+                      aria-label={t("common.close")}
+                    >
+                      <XIcon />
+                    </Button>
+                  </div>
+                </AlertAction>
+              </Alert>
+            )}
             {active && (
               <div className="ml-auto flex items-center gap-2">
                 {active.packageVersions &&
@@ -527,6 +631,21 @@ export function ServerMgmtPanelsPage() {
               {remove.isPending && <Spinner />}
               {t("server.mgmtPanels.uninstall")}
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={switchVersion.isPending} onOpenChange={() => {}}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {t("server.mgmtPanels.switchProgressTitle", {
+                version: switchVersion.variables?.version,
+              })}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner />
+            {t("server.mgmtPanels.switchProgressWorking")}
           </div>
         </DialogContent>
       </Dialog>
