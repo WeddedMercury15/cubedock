@@ -221,9 +221,7 @@ export function MinecraftSettingsPanelPage() {
             serverPropsPath = path
             break
           }
-        } catch {
-          // try next
-        }
+        } catch {}
       }
 
       const dir = serverPropsPath
@@ -251,9 +249,7 @@ export function MinecraftSettingsPanelPage() {
               files.push({ id: def.id, path, content })
               break
             }
-          } catch {
-            // try next
-          }
+          } catch {}
         }
       }
 
@@ -279,9 +275,7 @@ export function MinecraftSettingsPanelPage() {
             whitelistContent = content
             break
           }
-        } catch {
-          // try next
-        }
+        } catch {}
       }
 
       return { files, serverPropsPath, whitelistPath, whitelistContent }

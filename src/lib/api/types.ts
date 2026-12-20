@@ -621,8 +621,7 @@ export type ServerDetail = ServerSummary & {
     id?: string
     name?: string
   }
-  // Server detail ships the effective permission set; the old client gated
-  // backup actions from this same response field.
+  // Server detail ships the effective permission set used to gate actions.
   permissions?: string[]
   installBusy?: boolean
   variables?: Record<string, string>
@@ -826,8 +825,8 @@ export type BackupListResponse = {
   }
 }
 
-// GET /api/client/servers/{uuid}/tasks/{taskId}/ — same shape the old client
-// polled for create/restore task status. `result` may be a string i18n key.
+// GET /api/client/servers/{uuid}/tasks/{taskId}/ — create/restore task status.
+// `result` may be a string i18n key.
 export type TaskStatus = {
   taskId?: string
   state?: string

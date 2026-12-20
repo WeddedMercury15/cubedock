@@ -85,8 +85,7 @@ import { cn } from "@/lib/utils"
 const PAGE_SIZES = [25, 50, 100, 250]
 const STATUSES = ["pending", "running", "completed", "failed"] as const
 
-// Old client permission aliases (index-D5f3jsr_.js:26007-26020). The server
-// detail response ships the effective permission set; aliases are implicit.
+// Permissions that implicitly grant another permission.
 const PERMISSION_ALIASES: Record<string, string[]> = {
   "console.read": ["console.write"],
   "files.read": ["files.write", "files.delete"],
@@ -167,7 +166,6 @@ function isSuccessful(backup: Backup) {
   return normalizedStatus(backup.status) === "completed" && backup.isSuccessful === true
 }
 
-// Old task status helpers: sn/pS/uS (index-D5f3jsr_.js:29308-29327).
 function taskHasFailure(task: TaskStatus | null) {
   if (!task) return false
   return Boolean(
@@ -229,7 +227,7 @@ export function ServerBackupsPage() {
   const queryClient = useQueryClient()
   const server = useServer(uuid)
 
-  // Permissions come from the server detail response (same field the old client used).
+  // Permissions come from the server detail response.
   const permissions = useMemo(() => server.data?.permissions ?? [], [server.data])
   const can = useCallback(
     (permission: string) => {
@@ -364,8 +362,7 @@ export function ServerBackupsPage() {
       ]
     : []
 
-  // Task status polling — the old page registered a singular taskId with
-  // auto-refresh and reloaded the list on ready.
+  // Poll task status and reload the list once ready.
   const pollTask = useCallback(async (taskId: string, which: "create" | "restore") => {
     try {
       const status = await serversApi.taskStatus(uuid, taskId)
@@ -380,7 +377,7 @@ export function ServerBackupsPage() {
       if (status.successful) toast.add({ title: t("server.backups.taskSuccess"), type: "success" })
       if (status.ready) reload()
     } catch {
-      // Silent polling failure — old client kept the previous state on screen.
+      // Ignore polling failures and keep the previous state.
     }
   }, [uuid, t, reload])
 
