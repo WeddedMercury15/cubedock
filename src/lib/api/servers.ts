@@ -12,7 +12,11 @@ import type {
   CreateServerPayload,
   CreateServerResult,
   ClientTemplate,
+  DomainGuide,
+  DomainVerifyResult,
+  NetworkAvailability,
   NetworkAllocation,
+  NetworkListQuery,
   NetworkListResponse,
   PowerAction,
   ReinstallPayload,
@@ -270,9 +274,25 @@ export const serversApi = {
       `/api/client/servers/${encodeURIComponent(uuid)}/restart-policy/`,
       body
     ),
-  network: (uuid: string) =>
+  network: (uuid: string, query?: NetworkListQuery) =>
     api.get<NetworkListResponse>(
-      `/api/client/servers/${encodeURIComponent(uuid)}/network/`
+      `/api/client/servers/${encodeURIComponent(uuid)}/network/`,
+      { query: query as Record<string, string | number | boolean | null | undefined> }
+    ),
+  networkAvailability: (uuid: string, query: { port: number; count: number }) =>
+    api.get<NetworkAvailability>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/network/availability/`,
+      { query: { port: query.port, count: query.count } }
+    ),
+  networkDomainGuide: (uuid: string, hostname?: string) =>
+    api.get<DomainGuide>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/network/domain-guide/`,
+      { query: { hostname: hostname || undefined } }
+    ),
+  networkDomainVerify: (uuid: string, body: { hostname: string; mode: string }) =>
+    api.post<DomainVerifyResult>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/network/domain-verify/`,
+      body
     ),
   connectivityCheck: (uuid: string) =>
     api.post<Record<string, unknown>>(

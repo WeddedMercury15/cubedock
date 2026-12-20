@@ -914,7 +914,16 @@ export type NetworkAllocation = {
   purpose?: string
   protocol?: string
   notes?: string
+  serverName?: string
   createdAt?: string
+  updatedAt?: string
+}
+
+export type NetworkListQuery = {
+  q?: string
+  purpose?: string
+  limit?: number
+  offset?: number
 }
 
 export type NetworkListResponse = {
@@ -922,15 +931,53 @@ export type NetworkListResponse = {
   count: number
   limit?: number
   offset?: number
-  totals?: Record<string, number>
-  facets?: {
-    purposes?: unknown[]
-  }
+  totals?: { protected?: number; releasable?: number; [key: string]: number | undefined }
+  facets?: { purposes?: Array<{ purpose: string; count: number }> }
   pinned?: {
-    primary?: NetworkAllocation
+    primary?: NetworkAllocation | null
+    agent?: NetworkAllocation | null
+    [key: string]: NetworkAllocation | null | undefined
   }
-  pool?: Record<string, unknown> | null
-  reachability?: Record<string, unknown> | null
+  pool?: { used?: number; limit?: number; [key: string]: unknown } | null
+  reachability?: {
+    status?: string
+    latencyMs?: number
+    checkedAt?: string
+    [key: string]: unknown
+  } | null
+}
+
+export type NetworkAvailability = {
+  available: boolean
+  ports: number[]
+  inRange?: boolean
+  remaining?: number
+  used?: number
+  limit?: number
+  rangeStart?: number
+  rangeEnd?: number
+  suggestion?: number
+}
+
+export type DomainGuideRecord = {
+  type: string
+  name: string
+  value: string
+  hintKey?: string
+}
+
+export type DomainGuide = {
+  modes: string[]
+  defaultMode: string
+  recordsByMode: Record<string, DomainGuideRecord[]>
+}
+
+export type DomainVerifyResult = {
+  ok: boolean
+  hostname?: string
+  mode?: string
+  displayAddress?: string
+  error?: { code?: string; params?: Record<string, string | number> }
 }
 
 export type Snapshot = {
