@@ -2,7 +2,11 @@ import { ApiError, api } from "./client"
 import type {
   ActivityListResponse,
   ActivityLog,
+  BackupListQuery,
   BackupListResponse,
+  BackupRestoreResult,
+  BackupTaskResult,
+  Backup,
   ConsoleToken,
   CreatePlanOption,
   CreateServerPayload,
@@ -19,6 +23,7 @@ import type {
   ServerOrder,
   SnapshotListResponse,
   SubuserListResponse,
+  TaskStatus,
   VariablesResponse,
 } from "./types"
 
@@ -154,33 +159,42 @@ export const serversApi = {
       `/api/client/servers/${encodeURIComponent(uuid)}/metrics/`,
       { query }
     ),
-  backups: (uuid: string, query?: { q?: string; limit?: number }) =>
+  backups: (uuid: string, query?: BackupListQuery) =>
     api.get<BackupListResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/backups/`,
       { query }
     ),
   createBackup: (uuid: string, name: string) =>
-    api.post<unknown>(
+    api.post<BackupTaskResult>(
       `/api/client/servers/${encodeURIComponent(uuid)}/backups/`,
       { name }
     ),
   restoreBackup: (uuid: string, id: string, reason = "") =>
-    api.post<unknown>(
+    api.post<BackupRestoreResult>(
       `/api/client/servers/${encodeURIComponent(uuid)}/backups/${encodeURIComponent(id)}/restore/`,
       { reason }
     ),
   updateBackup: (
     uuid: string,
     id: string,
-    body: { name?: string; locked?: boolean }
+    body: { name?: string; disk?: string; locked?: boolean }
   ) =>
-    api.patch<unknown>(
+    api.patch<Backup>(
       `/api/client/servers/${encodeURIComponent(uuid)}/backups/${encodeURIComponent(id)}/`,
       body
+    ),
+  lockBackup: (uuid: string, id: string, locked: boolean) =>
+    api.post<Backup>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/backups/${encodeURIComponent(id)}/lock/`,
+      { locked }
     ),
   deleteBackup: (uuid: string, id: string) =>
     api.delete<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/backups/${encodeURIComponent(id)}/`
+    ),
+  taskStatus: (uuid: string, taskId: string) =>
+    api.get<TaskStatus>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/tasks/${encodeURIComponent(taskId)}/`
     ),
   activity: (
     uuid: string,

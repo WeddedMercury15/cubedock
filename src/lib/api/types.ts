@@ -621,6 +621,10 @@ export type ServerDetail = ServerSummary & {
     id?: string
     name?: string
   }
+  // Server detail ships the effective permission set; the old client gated
+  // backup actions from this same response field.
+  permissions?: string[]
+  installBusy?: boolean
   variables?: Record<string, string>
   startup?: string
   template?: string
@@ -767,8 +771,40 @@ export type Backup = {
   status: string
   createdAt?: string
   completedAt?: string
+  updatedAt?: string
   sizeBytes?: number
   isLocked?: boolean
+  isSuccessful?: boolean
+  disk?: string
+  sourceSnapshotId?: string
+  checksum?: string
+  taskId?: string
+}
+
+export type BackupListQuery = {
+  q?: string
+  status?: string
+  disk?: string
+  successful?: string
+  locked?: string
+  limit?: number
+  offset?: number
+}
+
+export type BackupTaskResult = {
+  taskId?: string
+  backup?: Backup
+}
+
+export type BackupRestoreResult = {
+  restore?: {
+    hasRuntimeErrors?: boolean
+    runtimeApplied?: boolean
+    queued?: boolean
+    dryRun?: boolean
+    taskId?: string
+  }
+  taskId?: string
 }
 
 export type BackupListResponse = {
@@ -776,13 +812,32 @@ export type BackupListResponse = {
   count: number
   limit?: number
   offset?: number
-  totals?: Record<string, number>
+  totals?: {
+    sizeBytes?: number
+    locked?: number
+    unlocked?: number
+  }
   facets?: {
     statuses?: {
       key?: string
+      status?: string
       count?: number
     }[]
   }
+}
+
+// GET /api/client/servers/{uuid}/tasks/{taskId}/ — same shape the old client
+// polled for create/restore task status. `result` may be a string i18n key.
+export type TaskStatus = {
+  taskId?: string
+  state?: string
+  failed?: boolean
+  successful?: boolean
+  ready?: boolean
+  result?: string
+  error?: string
+  actionTitle?: string
+  startedAt?: string
 }
 
 export type ActivityLog = {
