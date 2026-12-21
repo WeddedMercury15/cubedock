@@ -113,6 +113,15 @@ function containsChinese(value: string) {
   return /[\u4e00-\u9fff]/.test(value)
 }
 
+function readExpertMode() {
+  try {
+    const stored = localStorage.getItem("ui")
+    return Boolean(stored ? JSON.parse(stored)?.expertMode : false)
+  } catch {
+    return false
+  }
+}
+
 function pluginKey(item: PluginCatalogItem) {
   return `${item.source}:${item.slug}`
 }
@@ -308,6 +317,13 @@ export function ServerPluginsPage() {
   const params = useParams({ strict: false }) as { uuid?: string }
   const uuid = params.uuid ?? ""
   const queryClient = useQueryClient()
+  const [expertMode, setExpertMode] = useState(readExpertMode)
+  useEffect(() => {
+    const onExpertMode = (event: Event) =>
+      setExpertMode(Boolean((event as CustomEvent).detail))
+    window.addEventListener("cubedock:expert-mode", onExpertMode)
+    return () => window.removeEventListener("cubedock:expert-mode", onExpertMode)
+  }, [])
   const [tab, setTab] = useState<"market" | "installed">("installed")
   const [input, setInput] = useState("")
   const [query, setQuery] = useState("")
@@ -962,6 +978,38 @@ export function ServerPluginsPage() {
                   )}
                 </div>
               </div>
+
+              {serverContext && expertMode && (
+                <div
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted/40 px-3 py-2 text-xs"
+                  data-testid="plugin-server-context"
+                >
+                  <span className="shrink-0 font-medium text-muted-foreground">
+                    {t("server.plugins.serverCatalog")}
+                  </span>
+                  <span className="min-w-0 font-semibold break-all">
+                    {serverContext.gameType || "-"}
+                  </span>
+                  <span className="flex items-baseline gap-1.5">
+                    <span className="text-muted-foreground">
+                      {t("server.plugins.versionLabel")}
+                    </span>
+                    <strong className="min-w-0 break-all font-semibold">
+                      {serverContext.gameVersion ||
+                        t("server.plugins.unknown")}
+                    </strong>
+                  </span>
+                  <span className="flex items-baseline gap-1.5">
+                    <span className="text-muted-foreground">
+                      {t("server.plugins.typeLabel")}
+                    </span>
+                    <strong className="min-w-0 break-all font-semibold">
+                      {serverContext.serverType ||
+                        t("server.plugins.unknown")}
+                    </strong>
+                  </span>
+                </div>
+              )}
 
               {catalog.isLoading ? (
                 <LoadingState />
