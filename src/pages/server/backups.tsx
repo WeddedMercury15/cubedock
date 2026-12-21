@@ -633,6 +633,24 @@ export function ServerBackupsPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
+  const backupStatusItems: Record<string, string> = {
+    "": t("server.backups.allStatuses"),
+    ...Object.fromEntries(STATUSES.map((status) => [status, t(statusKey(status))])),
+  }
+  const successfulItems: Record<string, string> = {
+    "": t("server.backups.allResults"),
+    true: t("server.backups.successful"),
+    false: t("server.backups.unsuccessful"),
+  }
+  const lockedItems: Record<string, string> = {
+    "": t("server.backups.allLocks"),
+    true: t("server.backups.locked"),
+    false: t("server.backups.open"),
+  }
+  const backupPageSizeItems: Record<string, string> = Object.fromEntries(
+    PAGE_SIZES.map((size) => [String(size), String(size)])
+  )
+
   function renderFacts(facts: Fact[]) {
     const iconFor = (fact: Fact) => {
       if (fact.icon === "lock") return <LockIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -822,6 +840,7 @@ export function ServerBackupsPage() {
             <span className="text-xs text-muted-foreground">{t("server.backups.statusLabel")}</span>
             <Select
               value={statusDraft}
+              items={backupStatusItems}
               onValueChange={(value) => {
                 setStatusDraft(value ?? "")
                 applyFilters()
@@ -856,6 +875,7 @@ export function ServerBackupsPage() {
             <span className="text-xs text-muted-foreground">{t("server.backups.detailSuccessful")}</span>
             <Select
               value={successfulDraft}
+              items={successfulItems}
               onValueChange={(value) => {
                 setSuccessfulDraft(value ?? "")
                 applyFilters()
@@ -875,6 +895,7 @@ export function ServerBackupsPage() {
             <span className="text-xs text-muted-foreground">{t("server.backups.colLock")}</span>
             <Select
               value={lockedDraft}
+              items={lockedItems}
               onValueChange={(value) => {
                 setLockedDraft(value ?? "")
                 applyFilters()
@@ -1220,6 +1241,7 @@ export function ServerBackupsPage() {
               <div className="flex items-center gap-2">
                 <Select
                   value={String(pageSize)}
+                  items={backupPageSizeItems}
                   onValueChange={(value) => {
                     setPageSize(Number(value))
                     setPage(1)

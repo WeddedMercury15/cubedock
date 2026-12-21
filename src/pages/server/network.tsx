@@ -461,6 +461,14 @@ export function ServerNetworkPage() {
 
   const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1
 
+  const purposeItems: Record<string, string> = {
+    "": t("server.networkPage.allPurposes"),
+    ...Object.fromEntries(facets.map((facet) => [facet.purpose, purposeLabel(facet.purpose)])),
+  }
+  const pageSizeItems: Record<string, string> = Object.fromEntries(
+    PAGE_SIZES.map((size) => [String(size), String(size)])
+  )
+
   return (
     <div className="flex flex-col gap-4" data-testid="network-page">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -490,6 +498,7 @@ export function ServerNetworkPage() {
         />
         <Select
           value={purpose}
+          items={purposeItems}
           onValueChange={(value) => {
             setPurpose(value ?? "")
             setPage(1)
@@ -799,6 +808,7 @@ export function ServerNetworkPage() {
           </Button>
           <Select
             value={String(pageSize)}
+            items={pageSizeItems}
             onValueChange={(value) => {
               setPageSize(Number(value) || 25)
               setPage(1)
