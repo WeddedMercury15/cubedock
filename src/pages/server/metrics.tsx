@@ -17,6 +17,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { useServer } from "@/hooks/use-server"
 import { useI18n } from "@/i18n"
@@ -32,7 +39,20 @@ const RANGES = [
   { key: "30d", hours: 720 },
 ] as const
 
+const GRANULARITIES = [
+  { key: "auto", bucketSeconds: null },
+  { key: "1m", bucketSeconds: 60 },
+  { key: "5m", bucketSeconds: 300 },
+  { key: "15m", bucketSeconds: 900 },
+  { key: "1h", bucketSeconds: 3600 },
+  { key: "6h", bucketSeconds: 21600 },
+  { key: "1d", bucketSeconds: 86400 },
+] as const
+
+const MAX_BUCKETS = 12
+
 type RangeKey = (typeof RANGES)[number]["key"]
+type GranularityKey = (typeof GRANULARITIES)[number]["key"]
 
 const AXIS_LABEL = { color: "#94a3b8", fontSize: 10 }
 
@@ -55,7 +75,7 @@ function lineSeries(
     smooth: true,
     showSymbol: false,
     symbol: "circle",
-    symbolSize: 4,
+    symbolSize: 6,
     color,
     areaStyle: dashed ? undefined : { opacity: 0.1 },
     lineStyle: dashed ? { type: "dashed" } : undefined,
@@ -63,14 +83,38 @@ function lineSeries(
   }
 }
 
+function pad(value: number) {
+  return String(value).padStart(2, "0")
+}
+
+function formatAxisTime(value: number, hours: number) {
+  const date = new Date(value)
+  if (hours <= 24) {
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
+  if (hours <= 168) {
+    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function axisMinInterval(hours: number) {
+  if (hours <= 1) return 5 * 60_000
+  if (hours <= 6) return 30 * 60_000
+  if (hours <= 24) return 2 * 3_600_000
+  if (hours <= 168) return 12 * 3_600_000
+  return 72 * 3_600_000
+}
+
 function baseOption(
   series: SeriesOption[],
   valueFormatter: (value: number) => string,
+  hours: number,
   max?: number
 ): EChartsOption {
   return {
     animation: false,
-    grid: { left: 56, right: 16, top: 28, bottom: 28 },
+    grid: { left: 56, right: 16, top: 30, bottom: 32 },
     legend: {
       top: 0,
       textStyle: { color: "#94a3b8", fontSize: 11 },
@@ -84,7 +128,14 @@ function baseOption(
     },
     xAxis: {
       type: "time",
-      axisLabel: { ...AXIS_LABEL, hideOverlap: true },
+      minInterval: axisMinInterval(hours),
+      axisLabel: {
+        ...AXIS_LABEL,
+        hideOverlap: true,
+        fontFamily:
+          "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+        formatter: (value: number) => formatAxisTime(value, hours),
+      },
       axisLine: { lineStyle: { color: "rgba(148,163,184,0.4)" } },
       axisTick: { show: false },
     },
@@ -105,47 +156,71 @@ export function ServerMetricsPage() {
   const uuid = params.uuid ?? ""
   const server = useServer(uuid)
   const [range, setRange] = useState<RangeKey>("1h")
+  const [granularity, setGranularity] = useState<GranularityKey>("auto")
 
-  const hours = RANGES.find((item) => item.key === range)?.hours ?? 1
+  const rangeConfig = RANGES.find((item) => item.key === range) ?? RANGES[0]
+  const hours = rangeConfig.hours
+  const bucketSeconds =
+    GRANULARITIES.find((item) => item.key === granularity)?.bucketSeconds ??
+    null
+
+  // A bucket is only valid if it keeps the sample count between 1 and 12.
+  const minBucket = hours <= 12 ? 60 : 3600
+  const maxBucket = (hours * 3600) / MAX_BUCKETS
+  const isBucketValid = (value: number | null) =>
+    value === null || (value >= minBucket && value <= maxBucket)
 
   const metrics = useQuery({
-    queryKey: ["server", uuid, "metrics", range],
+    queryKey: ["server", uuid, "metrics", range, granularity],
     queryFn: () => {
       const end = new Date()
       const start = new Date(end.getTime() - hours * 3_600_000)
-      return serversApi.metrics(uuid, {
+      const query: { start: string; end: string; bucketSeconds?: number } = {
         start: start.toISOString(),
         end: end.toISOString(),
-      })
+      }
+      if (bucketSeconds !== null) {
+        query.bucketSeconds = bucketSeconds
+      }
+      return serversApi.metrics(uuid, query)
     },
     enabled: Boolean(uuid),
-    refetchInterval: (query) =>
-      query.state.data?.resolution === "hour" ? false : 60_000,
+    refetchInterval: (query) => {
+      const resolution = query.state.data?.resolution
+      const interval = query.state.data?.intervalSeconds ?? 0
+      return resolution === "hour" || interval > 60 ? false : 60_000
+    },
   })
 
   const cpuAllocation = server.data?.cpuPercent || 100
 
   const options = useMemo(() => {
     const points = metrics.data?.points ?? []
+    // Coarse data (hourly resolution or buckets > 1 min) shows peak lines.
+    const showPeaks =
+      metrics.data?.resolution === "hour" ||
+      (metrics.data?.intervalSeconds ?? 0) > 60
     const cpu = (value?: number) =>
       Math.min(
         Number((((value ?? 0) / cpuAllocation) * 100).toFixed(2)),
         100
       )
 
-    const cpuOption = baseOption(
-      [
-        lineSeries(
-          t("server.metrics.seriesAvg"),
-          points.map(
-            (point) =>
-              [new Date(point.t).getTime(), cpu(point.cpuPercent)] as [
-                number,
-                number,
-              ]
-          ),
-          "#3b82f6"
+    const cpuSeries: SeriesOption[] = [
+      lineSeries(
+        t("server.metrics.seriesAvg"),
+        points.map(
+          (point) =>
+            [new Date(point.t).getTime(), cpu(point.cpuPercent)] as [
+              number,
+              number,
+            ]
         ),
+        "#3b82f6"
+      ),
+    ]
+    if (showPeaks) {
+      cpuSeries.push(
         lineSeries(
           t("server.metrics.seriesMax"),
           points.map(
@@ -157,27 +232,37 @@ export function ServerMetricsPage() {
           ),
           "#93c5fd",
           true
-        ),
-      ],
+        )
+      )
+    }
+    const cpuOption = baseOption(
+      cpuSeries,
       (value) => `${value.toFixed(1)}%`,
+      hours,
       100
     )
 
-    const memoryOption = baseOption(
-      [
-        lineSeries(
-          t("server.metrics.seriesAvg"),
-          seriesData(points, "memoryBytes"),
-          "#10b981"
-        ),
+    const memorySeries: SeriesOption[] = [
+      lineSeries(
+        t("server.metrics.seriesAvg"),
+        seriesData(points, "memoryBytes"),
+        "#10b981"
+      ),
+    ]
+    if (showPeaks) {
+      memorySeries.push(
         lineSeries(
           t("server.metrics.seriesMax"),
           seriesData(points, "memoryBytesMax"),
           "#6ee7b7",
           true
-        ),
-      ],
-      (value) => formatBytes(value)
+        )
+      )
+    }
+    const memoryOption = baseOption(
+      memorySeries,
+      (value) => formatBytes(value),
+      hours
     )
 
     const diskOption = baseOption(
@@ -188,39 +273,76 @@ export function ServerMetricsPage() {
           "#f59e0b"
         ),
       ],
-      (value) => formatBytes(value)
+      (value) => formatBytes(value),
+      hours
     )
 
+    const ioSeries: SeriesOption[] = [
+      lineSeries(
+        t("server.metrics.seriesRead"),
+        seriesData(points, "blkReadRateBps"),
+        "#06b6d4"
+      ),
+      lineSeries(
+        t("server.metrics.seriesWrite"),
+        seriesData(points, "blkWriteRateBps"),
+        "#f97316"
+      ),
+    ]
+    if (showPeaks) {
+      ioSeries.push(
+        lineSeries(
+          t("server.metrics.seriesReadPeak"),
+          seriesData(points, "blkReadRateMaxBps"),
+          "#67e8f9",
+          true
+        ),
+        lineSeries(
+          t("server.metrics.seriesWritePeak"),
+          seriesData(points, "blkWriteRateMaxBps"),
+          "#fdba74",
+          true
+        )
+      )
+    }
     const ioOption = baseOption(
-      [
-        lineSeries(
-          t("server.metrics.seriesRead"),
-          seriesData(points, "blkReadRateBps"),
-          "#06b6d4"
-        ),
-        lineSeries(
-          t("server.metrics.seriesWrite"),
-          seriesData(points, "blkWriteRateBps"),
-          "#f97316"
-        ),
-      ],
-      (value) => formatRate(value)
+      ioSeries,
+      (value) => formatRate(value),
+      hours
     )
 
+    const bandwidthSeries: SeriesOption[] = [
+      lineSeries(
+        t("server.metrics.seriesRx"),
+        seriesData(points, "rxRateBps"),
+        "#8b5cf6"
+      ),
+      lineSeries(
+        t("server.metrics.seriesTx"),
+        seriesData(points, "txRateBps"),
+        "#ec4899"
+      ),
+    ]
+    if (showPeaks) {
+      bandwidthSeries.push(
+        lineSeries(
+          t("server.metrics.seriesRxPeak"),
+          seriesData(points, "rxRateMaxBps"),
+          "#c4b5fd",
+          true
+        ),
+        lineSeries(
+          t("server.metrics.seriesTxPeak"),
+          seriesData(points, "txRateMaxBps"),
+          "#f9a8d4",
+          true
+        )
+      )
+    }
     const bandwidthOption = baseOption(
-      [
-        lineSeries(
-          t("server.metrics.seriesRx"),
-          seriesData(points, "rxRateBps"),
-          "#8b5cf6"
-        ),
-        lineSeries(
-          t("server.metrics.seriesTx"),
-          seriesData(points, "txRateBps"),
-          "#ec4899"
-        ),
-      ],
-      (value) => formatRate(value)
+      bandwidthSeries,
+      (value) => formatRate(value),
+      hours
     )
 
     const trafficSeries: BarSeriesOption[] = [
@@ -248,9 +370,9 @@ export function ServerMetricsPage() {
       disk: diskOption,
       io: ioOption,
       bandwidth: bandwidthOption,
-      traffic: baseOption(trafficSeries, (value) => formatBytes(value)),
+      traffic: baseOption(trafficSeries, (value) => formatBytes(value), hours),
     }
-  }, [metrics.data, cpuAllocation, t])
+  }, [metrics.data, cpuAllocation, hours, t])
 
   const charts = [
     { key: "cpu", title: t("server.metrics.chartCpu"), option: options.cpu },
@@ -262,6 +384,34 @@ export function ServerMetricsPage() {
   ]
 
   const points = metrics.data?.points ?? []
+
+  const granularityItems = useMemo(() => {
+    const items: Record<string, string> = {}
+    for (const item of GRANULARITIES) {
+      items[item.key] =
+        item.key === "auto"
+          ? t("server.metrics.granularityAuto")
+          : t(`server.metrics.granularityOption.${item.key}` as never)
+    }
+    return items
+  }, [t])
+
+  const changeRange = (next: RangeKey) => {
+    setRange(next)
+    const nextHours = RANGES.find((item) => item.key === next)?.hours ?? 1
+    const nextMin = nextHours <= 12 ? 60 : 3600
+    const nextMax = (nextHours * 3600) / MAX_BUCKETS
+    const current = GRANULARITIES.find(
+      (item) => item.key === granularity
+    )?.bucketSeconds
+    if (
+      current !== null &&
+      current !== undefined &&
+      (current < nextMin || current > nextMax)
+    ) {
+      setGranularity("auto")
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -281,11 +431,42 @@ export function ServerMetricsPage() {
               key={item.key}
               size="sm"
               variant={range === item.key ? "default" : "outline"}
-              onClick={() => setRange(item.key)}
+              onClick={() => changeRange(item.key)}
             >
               {t(`server.metrics.range.${item.key}`)}
             </Button>
           ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            {t("server.metrics.granularity")}
+          </span>
+          <Select
+            value={granularity}
+            items={granularityItems}
+            onValueChange={(value) =>
+              setGranularity((value as GranularityKey) ?? "auto")
+            }
+          >
+            <SelectTrigger size="sm" className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {GRANULARITIES.map((item) => (
+                <SelectItem
+                  key={item.key}
+                  value={item.key}
+                  disabled={!isBucketValid(item.bucketSeconds)}
+                >
+                  {item.key === "auto"
+                    ? t("server.metrics.granularityAuto")
+                    : t(
+                        `server.metrics.granularityOption.${item.key}` as never
+                      )}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span>
@@ -317,12 +498,17 @@ export function ServerMetricsPage() {
       ) : metrics.isError ? (
         <ErrorState
           message={
-            metrics.error instanceof Error ? metrics.error.message : undefined
+            metrics.error instanceof Error
+              ? metrics.error.message
+              : t("server.metrics.loadError")
           }
           onRetry={() => void metrics.refetch()}
         />
       ) : points.length === 0 ? (
-        <EmptyState title={t("server.metrics.empty")} />
+        <EmptyState
+          title={t("server.metrics.empty")}
+          description={t("server.metrics.emptyHint")}
+        />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {charts.map((chart) => (

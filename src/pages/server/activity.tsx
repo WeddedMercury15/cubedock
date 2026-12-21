@@ -16,6 +16,7 @@ import {
   NetworkIcon,
   PuzzleIcon,
   RefreshCwIcon,
+  SlidersHorizontalIcon,
   SearchIcon,
   TerminalIcon,
   UserIcon,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -125,9 +127,9 @@ function rangeEnd(filters: Filters) {
 function hasFilters(filters: Filters) {
   return Boolean(
     filters.q.trim() ||
-      filters.action.trim() ||
-      filters.actor.trim() ||
-      filters.range !== "7d"
+    filters.action.trim() ||
+    filters.actor.trim() ||
+    filters.range !== "7d"
   )
 }
 
@@ -254,6 +256,8 @@ export function ServerActivityPage() {
   const [applied, setApplied] = useState<Filters>(DEFAULT_FILTERS)
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState<ActivityLog | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const activity = useQuery({
     queryKey: ["server", uuid, "activity", applied, page],
@@ -293,6 +297,10 @@ export function ServerActivityPage() {
     `server.activity.${RANGE_OPTIONS.find((item) => item.value === applied.range)?.label ?? "range7d"}` as MessageKey
   )
   const filtered = hasFilters(applied)
+  const activeFilterCount =
+    (applied.action.trim() ? 1 : 0) +
+    (applied.actor.trim() ? 1 : 0) +
+    (applied.range !== "7d" ? 1 : 0)
 
   const actionOptions = useMemo(() => {
     const actions = new Set<string>()
@@ -387,27 +395,84 @@ export function ServerActivityPage() {
             {t("server.activity.description")}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={activity.isFetching}
-          onClick={() => void activity.refetch()}
-        >
-          {activity.isFetching ? <Spinner /> : <RefreshCwIcon />}
-          {t("common.refresh")}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={activity.isFetching}
+            onClick={() => void activity.refetch()}
+          >
+            {activity.isFetching ? <Spinner /> : <RefreshCwIcon />}
+            {t("common.refresh")}
+          </Button>
+          <Button
+            variant={filtersOpen ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <SlidersHorizontalIcon />
+            {t("server.activity.filter")}
+            {activeFilterCount > 0 && (
+              <Badge variant="secondary" className="ml-0.5">
+                {activeFilterCount}
+              </Badge>
+            )}
+          </Button>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-lg border p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-56 flex-1">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+      {filtersOpen && (
+        <div className="flex flex-col gap-2 rounded-lg border p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-56 flex-1">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={draft.q}
+                className="pl-8"
+                placeholder={t("server.activity.searchPlaceholder")}
+                onChange={(event) =>
+                  setDraft({ ...draft, q: event.target.value })
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    apply(draft)
+                  }
+                }}
+              />
+            </div>
+            <Select
+              items={actionItems}
+              value={draft.action || "all"}
+              onValueChange={(value) => {
+                const next = {
+                  ...draft,
+                  action: value === "all" ? "" : (value ?? ""),
+                }
+                apply(next)
+              }}
+            >
+              <SelectTrigger className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">
+                    {t("server.activity.allActions")}
+                  </SelectItem>
+                  {actionOptions.map((action) => (
+                    <SelectItem key={action} value={action}>
+                      {activityLabel(action, language)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
             <Input
-              value={draft.q}
-              className="pl-8"
-              placeholder={t("server.activity.searchPlaceholder")}
+              value={draft.actor}
+              className="w-40"
+              placeholder={t("server.activity.actorPlaceholder")}
               onChange={(event) =>
-                setDraft({ ...draft, q: event.target.value })
+                setDraft({ ...draft, actor: event.target.value })
               }
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
@@ -415,109 +480,69 @@ export function ServerActivityPage() {
                 }
               }}
             />
+            <Select
+              items={rangeItems}
+              value={draft.range}
+              onValueChange={(value) => {
+                const next = {
+                  ...draft,
+                  range: (value ?? "7d") as Range,
+                }
+                if (next.range === "custom") {
+                  setDraft(next)
+                } else {
+                  apply(next)
+                }
+              }}
+            >
+              <SelectTrigger className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {RANGE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {t(`server.activity.${option.label}` as MessageKey)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Button size="sm" onClick={() => apply(draft)}>
+              {t("server.activity.search")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!filtered}
+              onClick={reset}
+            >
+              {t("server.activity.reset")}
+            </Button>
           </div>
-          <Select
-            items={actionItems}
-            value={draft.action || "all"}
-            onValueChange={(value) => {
-              const next = {
-                ...draft,
-                action: value === "all" ? "" : (value ?? ""),
-              }
-              apply(next)
-            }}
-          >
-            <SelectTrigger className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="all">
-                  {t("server.activity.allActions")}
-                </SelectItem>
-                {actionOptions.map((action) => (
-                  <SelectItem key={action} value={action}>
-                    {activityLabel(action, language)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Input
-            value={draft.actor}
-            className="w-40"
-            placeholder={t("server.activity.actorPlaceholder")}
-            onChange={(event) =>
-              setDraft({ ...draft, actor: event.target.value })
-            }
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                apply(draft)
-              }
-            }}
-          />
-          <Select
-            items={rangeItems}
-            value={draft.range}
-            onValueChange={(value) => {
-              const next = {
-                ...draft,
-                range: (value ?? "7d") as Range,
-              }
-              if (next.range === "custom") {
-                setDraft(next)
-              } else {
-                apply(next)
-              }
-            }}
-          >
-            <SelectTrigger className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {RANGE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {t(`server.activity.${option.label}` as MessageKey)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Button size="sm" onClick={() => apply(draft)}>
-            {t("server.activity.search")}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!filtered}
-            onClick={reset}
-          >
-            {t("server.activity.reset")}
-          </Button>
+          {draft.range === "custom" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                type="datetime-local"
+                value={draft.since}
+                className="w-56"
+                onChange={(event) =>
+                  setDraft({ ...draft, since: event.target.value })
+                }
+              />
+              <span className="text-sm text-muted-foreground">—</span>
+              <Input
+                type="datetime-local"
+                value={draft.until}
+                className="w-56"
+                onChange={(event) =>
+                  setDraft({ ...draft, until: event.target.value })
+                }
+              />
+            </div>
+          )}
         </div>
-        {draft.range === "custom" && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              type="datetime-local"
-              value={draft.since}
-              className="w-56"
-              onChange={(event) =>
-                setDraft({ ...draft, since: event.target.value })
-              }
-            />
-            <span className="text-sm text-muted-foreground">—</span>
-            <Input
-              type="datetime-local"
-              value={draft.until}
-              className="w-56"
-              onChange={(event) =>
-                setDraft({ ...draft, until: event.target.value })
-              }
-            />
-          </div>
-        )}
-      </div>
+      )}
 
       <p className="text-sm text-muted-foreground">
         {t("server.activity.guideHint", {
@@ -573,7 +598,10 @@ export function ServerActivityPage() {
                       key={entry.id}
                       type="button"
                       className="flex w-full items-start gap-3 border-b p-3 text-left transition-colors last:border-b-0 hover:bg-muted/50"
-                      onClick={() => setSelected(entry)}
+                      onClick={() => {
+                        setSelected(entry)
+                        setDetailOpen(true)
+                      }}
                     >
                       <span
                         className={cn(
@@ -642,27 +670,27 @@ export function ServerActivityPage() {
       )}
 
       <ActivityDetailDialog
+        open={detailOpen}
         entry={detail.data ?? selected}
-        loading={detail.isFetching}
         error={
           detail.isError && detail.error instanceof Error
             ? detail.error.message
             : undefined
         }
-        onClose={() => setSelected(null)}
+        onClose={() => setDetailOpen(false)}
       />
     </div>
   )
 }
 
 function ActivityDetailDialog({
+  open,
   entry,
-  loading,
   error,
   onClose,
 }: {
+  open: boolean
   entry: ActivityLog | null
-  loading: boolean
   error?: string
   onClose: () => void
 }) {
@@ -701,7 +729,7 @@ function ActivityDetailDialog({
   }
 
   return (
-    <Dialog open={entry !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{activityLabel(action, language)}</DialogTitle>
@@ -769,13 +797,6 @@ function ActivityDetailDialog({
               label={t("server.activity.rawAction")}
               value={action}
             />
-          </div>
-        )}
-
-        {loading && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Spinner />
-            {t("common.loading")}
           </div>
         )}
       </DialogContent>

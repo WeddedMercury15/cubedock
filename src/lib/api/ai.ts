@@ -186,4 +186,18 @@ export const aiApi = {
     api.get<Record<string, unknown>>(
       `/api/client/servers/${encodeURIComponent(uuid)}/ai/usage/`
     ),
+  sqlAssist: (
+    uuid: string,
+    body: {
+      prompt: string
+      schema?: string
+      locale?: string
+      failedSql?: string
+      errorMessage?: string
+    }
+  ) =>
+    api.post<{ sql?: string; explanation?: string }>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/sql-assist/`,
+      body
+    ),
 }
