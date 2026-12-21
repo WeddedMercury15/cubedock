@@ -77,7 +77,7 @@ export function TerminalSettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{t("server.console.settings")}</DialogTitle>
           <DialogDescription>
@@ -197,8 +197,8 @@ function SettingsForm({
 
   return (
     <>
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex flex-col gap-6 md:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <label className="text-sm font-medium">
@@ -385,7 +385,7 @@ function SettingsForm({
           </Tabs>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex w-full shrink-0 flex-col gap-3 md:w-[28rem]">
           <label className="text-sm font-medium">
             {t("server.console.preview")}
           </label>
