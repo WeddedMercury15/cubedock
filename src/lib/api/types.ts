@@ -888,16 +888,61 @@ export type ServerVariable = {
   templateVariable?: {
     userEditable?: boolean
     label?: string
+    name?: string
     description?: string
+    rules?: VariableRules
   }
   createdAt?: string
   updatedAt?: string
 }
 
+export type VariableRuleType = "string" | "integer" | "number" | "boolean" | "enum"
+
+export type VariableRules = {
+  type?: VariableRuleType | string
+  required?: boolean
+  min?: number
+  max?: number
+  pattern?: string
+  options?: (string | number)[]
+}
+
+export type VariableListMeta = {
+  count?: number
+  limit?: number
+  offset?: number
+  totals?: {
+    managed?: number
+    template?: number
+    custom?: number
+  }
+  facets?: {
+    kinds?: string[]
+  }
+  results?: ServerVariable[]
+}
+
+export type StartupRuntime = {
+  runtimeApplied?: boolean
+  runtimeNeeded?: boolean
+  hasRuntimeErrors?: boolean
+  runtimeErrors?: string[]
+  changedKeys?: string[]
+  variableCount?: number
+  mode?: string
+}
+
 export type VariablesResponse =
   | ServerVariable[]
   | {
+      results?: ServerVariable[]
+      count?: number
+      limit?: number
+      offset?: number
+      totals?: VariableListMeta["totals"]
       variables?: ServerVariable[]
+      variableList?: VariableListMeta
+      runtime?: StartupRuntime
     }
 
 export type RestartPolicy = {
@@ -905,6 +950,13 @@ export type RestartPolicy = {
   minIntervalSeconds: number
   maxRestartsPerHour: number
 }
+
+export type RestartPolicyResponse =
+  | RestartPolicy
+  | {
+      restartPolicy?: RestartPolicy
+      runtime?: StartupRuntime
+    }
 
 export type NetworkAllocation = {
   id: string

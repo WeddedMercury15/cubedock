@@ -71,6 +71,7 @@ type I18nValue = {
   language: Language
   setLanguage: (language: Language) => void
   t: TFunction<"translation">
+  te: (key: string) => boolean
 }
 
 const I18nContext = createContext<I18nValue | null>(null)
@@ -105,9 +106,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setLanguageState(normalizeLanguage(next))
   }, [])
 
+  const te = useCallback((key: string) => i18n.exists(key), [])
+
   const value = useMemo(
-    () => ({ language, setLanguage, t }),
-    [language, setLanguage, t]
+    () => ({ language, setLanguage, t, te }),
+    [language, setLanguage, t, te]
   )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>

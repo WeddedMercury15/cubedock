@@ -21,10 +21,12 @@ import type {
   PowerAction,
   ReinstallPayload,
   RestartPolicy,
+  RestartPolicyResponse,
   ServerDetail,
   ServerListResponse,
   ServerMetrics,
   ServerOrder,
+  ServerVariable,
   SnapshotListResponse,
   SubuserListResponse,
   TaskStatus,
@@ -247,15 +249,22 @@ export const serversApi = {
     api.post<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/subusers/${encodeURIComponent(id)}/remove/`
     ),
-  variables: (uuid: string) =>
+  variables: (
+    uuid: string,
+    query?: { q?: string; kind?: string; limit?: number; offset?: number }
+  ) =>
     api.get<VariablesResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/variables/`,
-      { query: { limit: 250, offset: 0 } }
+      { query: { limit: 250, offset: 0, ...query } }
     ),
   saveVariables: (uuid: string, items: { key: string; value: string }[]) =>
     api.post<unknown>(
       `/api/client/servers/${encodeURIComponent(uuid)}/variables/`,
       { items }
+    ),
+  variableDetail: (uuid: string, id: string) =>
+    api.get<ServerVariable>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/variables/${encodeURIComponent(id)}/`
     ),
   deleteVariable: (uuid: string, id: string) =>
     api.post<unknown>(
@@ -266,11 +275,11 @@ export const serversApi = {
       `/api/client/servers/${encodeURIComponent(uuid)}/variables/sync-runtime/`
     ),
   restartPolicy: (uuid: string) =>
-    api.get<RestartPolicy>(
+    api.get<RestartPolicyResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/restart-policy/`
     ),
   saveRestartPolicy: (uuid: string, body: RestartPolicy) =>
-    api.post<{ restartPolicy?: RestartPolicy }>(
+    api.post<RestartPolicyResponse>(
       `/api/client/servers/${encodeURIComponent(uuid)}/restart-policy/`,
       body
     ),
