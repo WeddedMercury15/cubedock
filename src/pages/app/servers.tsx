@@ -7,7 +7,6 @@ import {
   PlusIcon,
   RotateCwIcon,
   SearchIcon,
-  ServerIcon,
   SquareIcon,
   XIcon,
 } from "lucide-react"
@@ -265,8 +264,9 @@ export function ServersPage() {
             <Card
               key={server.uuid}
               className={cn(
-                "flex flex-col",
-                selectMode && "cursor-pointer",
+                "relative flex flex-col transition-colors",
+                "hover:bg-accent/50 focus-within:ring-2 focus-within:ring-ring",
+                "cursor-pointer",
                 selected.has(server.uuid) && "ring-2 ring-ring"
               )}
               onClick={
@@ -281,10 +281,21 @@ export function ServersPage() {
                         checked={selected.has(server.uuid)}
                         onCheckedChange={() => toggleSelected(server.uuid)}
                         aria-label={server.name}
+                        className="relative z-10"
                         onClick={(event) => event.stopPropagation()}
                       />
                     )}
-                    <span className="truncate">{server.name}</span>
+                    {selectMode ? (
+                      <span className="truncate">{server.name}</span>
+                    ) : (
+                      <Link
+                        to="/servers/$uuid/console"
+                        params={{ uuid: server.uuid }}
+                        className="truncate after:absolute after:inset-0 after:content-['']"
+                      >
+                        {server.name}
+                      </Link>
+                    )}
                   </span>
                   <StatusBadge status={server.status} />
                 </CardTitle>
@@ -309,27 +320,13 @@ export function ServersPage() {
                   {t("servers.expiresAt")} ·{" "}
                   {formatDate(server.subscriptionSummary?.expiresAt)}
                 </div>
-                {selectMode ? (
+                {selectMode && (
                   <div className="mt-auto flex items-center gap-1.5 text-xs text-muted-foreground">
                     <CheckCheckIcon className="size-4" />
                     {selected.has(server.uuid)
                       ? t("servers.markedSelected")
                       : t("servers.tapToSelect")}
                   </div>
-                ) : (
-                  <Button
-                    variant="outline"
-                    className="mt-auto"
-                    render={
-                      <Link
-                        to="/servers/$uuid/console"
-                        params={{ uuid: server.uuid }}
-                      />
-                    }
-                  >
-                    <ServerIcon data-icon="inline-start" />
-                    {t("servers.manage")}
-                  </Button>
                 )}
               </CardContent>
             </Card>
