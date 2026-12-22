@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toast"
 import { I18nProvider } from "@/i18n"
 import { queryClient, router } from "@/router"
+import "@/lib/monaco"
 
 import "./index.css"
 

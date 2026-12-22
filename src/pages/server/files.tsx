@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams, useSearch } from "@tanstack/react-router"
@@ -41,12 +41,14 @@ import {
   PencilIcon,
   RefreshCwIcon,
   SearchIcon,
+  Settings2Icon,
   Trash2Icon,
   UploadIcon,
   XIcon,
 } from "lucide-react"
 
 import { CodeEditor } from "@/components/code-editor"
+import { EditorSettingsDialog } from "@/components/editor-settings-dialog"
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { useTheme } from "@/components/theme-provider"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -97,6 +99,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Spinner } from "@/components/ui/spinner"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   Table,
   TableBody,
@@ -113,13 +117,18 @@ import {
   type RemoteFile,
 } from "@/lib/api/files"
 import { formatBytes, formatDateTime } from "@/lib/format"
+import { useEditorSettings } from "@/lib/editor-settings"
 import { cn } from "@/lib/utils"
+
+const MonacoEditor = lazy(() =>
+  import("@/components/monaco-editor").then((m) => ({ default: m.MonacoEditor }))
+)
 
 type ViewMode = "list" | "list-compact" | "grid-lg" | "grid-md" | "grid-sm"
 type SortKey = "name" | "size" | "modified"
 
-// 当前项与可点击项共用同一盒子，避免导航切换时面包屑宽度跳动。
-// 与 Button size="sm" 的 h-7 px-2.5 text-[0.8rem] 保持一致（和 header 其他按钮统一）。
+// Shared box for current and clickable crumbs keeps width stable across navigation.
+// Matches Button size="sm" (h-7 px-2.5 text-[0.8rem]) so header controls align.
 const CRUMB_BOX =
   "inline-flex h-7 items-center gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem]"
 
@@ -278,7 +287,10 @@ export function ServerFilesPage() {
     path: string
   } | null>(null)
   const [draft, setDraft] = useState("")
+  const [loadedPath, setLoadedPath] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const editorSettings = useEditorSettings()
   const [uploading, setUploading] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [view, setView] = useState<ViewMode>(() => {
@@ -328,8 +340,13 @@ export function ServerFilesPage() {
     if (editing && content.data !== undefined) {
       setDraft(content.data)
       setDirty(false)
+      setLoadedPath(editing.path)
     }
   }, [content.data, editing])
+
+  useEffect(() => {
+    if (!editing) setLoadedPath(null)
+  }, [editing])
 
   useEffect(() => {
     setSelected(new Set())
@@ -385,6 +402,9 @@ export function ServerFilesPage() {
       setDirty(false)
       setActionError(null)
       void invalidate()
+      if (!editorSettings.keepOpenAfterSave) {
+        setEditing(null)
+      }
     },
     onError: (cause) =>
       setActionError(
@@ -1334,13 +1354,55 @@ export function ServerFilesPage() {
                 <Badge variant="secondary">{t("server.files.unsaved")}</Badge>
               )}
             </SheetTitle>
-            <SheetDescription className="truncate font-mono text-xs">
-              {editing?.path}
+            <SheetDescription className="flex flex-wrap items-center justify-between gap-2">
+              <span className="truncate font-mono text-xs">{editing?.path}</span>
+              <div className="flex items-center gap-2">
+                <ToggleGroup
+                  variant="outline"
+                  size="sm"
+                  spacing={0}
+                  value={[editorSettings.activeEditor]}
+                  onValueChange={(next) => {
+                    if (next[0]) {
+                      editorSettings.setActiveEditor(
+                        next[0] as typeof editorSettings.activeEditor
+                      )
+                    }
+                  }}
+                >
+                  <ToggleGroupItem value="codemirror" className="text-xs">
+                    CodeMirror
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="monaco" className="text-xs">
+                    Monaco
+                  </ToggleGroupItem>
+                </ToggleGroup>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        onClick={() => setSettingsOpen(true)}
+                      />
+                    }
+                  >
+                    <Settings2Icon className="size-3.5" />
+                    <span className="sr-only">
+                      {t("server.files.editorSettings.title")}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t("server.files.editorSettings.title")}
+                  </TooltipContent>
+                </Tooltip>
+              </div>
             </SheetDescription>
           </SheetHeader>
 
           <div className="min-h-0 flex-1 overflow-hidden border-y">
-            {content.isLoading ? (
+            {content.isLoading || (editing && loadedPath !== editing.path) ? (
               <LoadingState />
             ) : content.isError ? (
               <div className="p-4">
@@ -1355,17 +1417,35 @@ export function ServerFilesPage() {
               </div>
             ) : (
               editing &&
-              content.isSuccess && (
-                <CodeEditor
-                  key={editing.path}
-                  value={draft}
-                  fileName={editing.entry.name}
-                  isDark={isDark}
-                  onChange={(value) => {
-                    setDraft(value)
-                    setDirty(true)
-                  }}
-                />
+              content.isSuccess &&
+              loadedPath === editing.path && (
+                editorSettings.activeEditor === "monaco" ? (
+                  <Suspense fallback={<LoadingState />}>
+                    <MonacoEditor
+                      key={editing.path}
+                      value={draft}
+                      fileName={editing.entry.name}
+                      isDark={isDark}
+                      settings={editorSettings.monaco}
+                      onChange={(value) => {
+                        setDraft(value)
+                        setDirty(true)
+                      }}
+                    />
+                  </Suspense>
+                ) : (
+                  <CodeEditor
+                    key={editing.path}
+                    value={draft}
+                    fileName={editing.entry.name}
+                    isDark={isDark}
+                    settings={editorSettings.codemirror}
+                    onChange={(value) => {
+                      setDraft(value)
+                      setDirty(true)
+                    }}
+                  />
+                )
               )
             )}
           </div>
@@ -1384,6 +1464,11 @@ export function ServerFilesPage() {
           </SheetFooter>
         </SheetContent>
       </Sheet>
+
+      <EditorSettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+      />
     </div>
   )
 }
