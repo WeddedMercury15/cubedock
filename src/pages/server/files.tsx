@@ -116,7 +116,7 @@ import {
   parentPath,
   type RemoteFile,
 } from "@/lib/api/files"
-import { formatBytes, formatDateTime } from "@/lib/format"
+import { formatBytes, formatDate, formatDateTime } from "@/lib/format"
 import { useEditorSettings } from "@/lib/editor-settings"
 import { cn } from "@/lib/utils"
 
@@ -1072,7 +1072,7 @@ export function ServerFilesPage() {
                     key={key}
                     data-file-path={key}
                     className={cn(
-                      "group relative aspect-square cursor-pointer justify-center shadow-sm transition-all hover:ring-primary/50 hover:shadow-md",
+                      "group relative aspect-square cursor-pointer items-center justify-center gap-0 shadow-sm transition-all hover:ring-primary/50 hover:shadow-md",
                       gridSm ? "p-2 sm:p-3" : "p-3 sm:p-4",
                       isSelected && "bg-primary/5 ring-2 ring-primary"
                     )}
@@ -1117,22 +1117,27 @@ export function ServerFilesPage() {
                           : "mb-2 size-10 sm:mb-3 sm:size-12"
                       )}
                     />
-                    <span
-                      className={cn(
-                        "w-full truncate text-center font-medium",
-                        gridSm ? "text-[10px] sm:text-xs" : "text-xs sm:text-sm"
-                      )}
-                    >
-                      {entry.name}
-                    </span>
-                    {!gridSm && (
-                      <span className="mt-1 flex items-center justify-center gap-1 text-[10px] text-muted-foreground sm:text-[11px]">
-                        <HardDriveIcon className="size-3" />
-                        {entry.isDir
-                          ? t("server.files.folder")
-                          : formatBytes(entry.size)}
+                    <div className="w-full min-w-0 px-1 text-center">
+                      <span
+                        className={cn(
+                          "block w-full truncate font-medium",
+                          gridSm ? "text-[10px] sm:text-xs" : "text-xs sm:text-sm"
+                        )}
+                      >
+                        {entry.name}
                       </span>
-                    )}
+                      {!gridSm && (
+                        <span className="mt-1 flex min-h-8 flex-col items-center justify-center gap-0.5 text-[10px] text-muted-foreground sm:text-[11px]">
+                          {!entry.isDir && (
+                            <span className="flex items-center gap-1">
+                              <HardDriveIcon className="size-3 shrink-0" />
+                              {formatBytes(entry.size)}
+                            </span>
+                          )}
+                          <span>{formatDate(entry.modified)}</span>
+                        </span>
+                      )}
+                    </div>
                   </Card>
                 )
               })}
