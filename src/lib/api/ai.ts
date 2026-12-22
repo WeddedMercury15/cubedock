@@ -23,6 +23,12 @@ export type AIMessageBlock = {
   text?: string
   output?: string
   message?: string
+  id?: string
+  name?: string
+  input?: unknown
+  toolUseId?: string
+  isError?: boolean
+  content?: string
 }
 
 export type AIMessage = {
@@ -34,6 +40,31 @@ export type AIMessage = {
   text?: string
   time?: string
   createdAt?: string
+  tool?: AIToolCall
+}
+
+export type AIToolCall = {
+  id: string
+  name: string
+  status: "pending" | "running" | "completed" | "error"
+  message: string
+  input: unknown
+  output: string
+  error: string
+  updatedAt: string
+}
+
+export type AIQuestionOption = {
+  label: string
+  description?: string
+}
+
+export type AIQuestion = {
+  requestId: string
+  sessionId?: string
+  question: string
+  options: AIQuestionOption[]
+  allowCustom: boolean
 }
 
 export type AISessionToken = {

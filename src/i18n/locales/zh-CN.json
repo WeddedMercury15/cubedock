@@ -2883,6 +2883,74 @@
         "pro": { "label": "均衡", "description": "效果与消耗均衡（消耗 ×5）" },
         "fast": { "label": "快速", "description": "响应快、消耗最省（消耗 ×1），默认推荐" }
       }
+      ,"question": {
+        "customPlaceholder": "或输入你自己的想法…",
+        "send": "发送",
+        "sendFailed": "发送回答失败"
+      }
+      ,"permission": {
+        "title": "AI 请求执行以下操作",
+        "patterns": "作用范围",
+        "allowOnce": "仅允许本次",
+        "allowAlways": "始终允许",
+        "reject": "拒绝",
+        "sendFailed": "发送决策失败"
+      }
+      ,"toolStatus": {
+        "pending": "准备中",
+        "running": "执行中",
+        "completed": "已完成",
+        "error": "未完成"
+      }
+      ,"toolNames": {
+        "server_status": "查看服务器状态",
+        "console_read": "查看控制台日志",
+        "console_send": "发送控制台命令",
+        "server_start": "启动服务器",
+        "server_stop": "停止服务器",
+        "server_restart": "重启服务器",
+        "server_kill": "强制结束服务器",
+        "schedule_list": "查看定时任务",
+        "schedule_get": "查看定时任务详情",
+        "schedule_create": "创建定时任务",
+        "schedule_update": "修改定时任务",
+        "schedule_delete": "删除定时任务",
+        "schedule_run_now": "立即执行定时任务",
+        "file_list": "浏览文件",
+        "file_read": "读取文件",
+        "file_write": "修改文件",
+        "file_mkdir": "创建文件夹",
+        "download_file": "下载文件到服务器",
+        "web_search": "联网搜索",
+        "web_fetch": "读取网页内容",
+        "shell_exec": "执行命令",
+        "plugin_search": "搜索插件",
+        "plugin_install": "安装插件",
+        "plugin_list": "查看已装插件",
+        "plugin_get": "查询插件安装进度",
+        "plugin_remove": "卸载插件",
+        "startup_variables_list": "查看启动设置",
+        "startup_variables_update": "修改启动设置",
+        "network_list_ports": "查看端口",
+        "network_check_port": "检查端口可用性",
+        "network_add_ports": "开通端口",
+        "network_release_port": "释放端口",
+        "game_versions": "查询游戏版本",
+        "resolve_server_download": "获取官方下载地址",
+        "rollback_list": "查看回档点",
+        "rollback_get": "查看回档点详情",
+        "rollback_create": "创建回档点",
+        "backup_list": "查看备份",
+        "backup_get": "查看备份详情",
+        "backup_create": "创建备份",
+        "vnc_status": "检查画面服务状态",
+        "ask_user": "向你提问"
+      }
+      ,"toolDetail": {
+        "input": "输入",
+        "output": "输出",
+        "error": "错误"
+      }
       ,"undo": {
         "headerButton": "撤销助手改动",
         "headerHint": "把服务器回档到本次对话开始之前（会重启服务器）"

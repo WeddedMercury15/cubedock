@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   keepPreviousData,
   useMutation,
@@ -27,7 +27,19 @@ import {
   PanelLeftOpenIcon,
   PlusIcon,
   RefreshCwIcon,
+  ShieldAlertIcon,
   SquareIcon,
+  WrenchIcon,
+  CircleXIcon,
+  ClockIcon,
+  GlobeIcon,
+  LoaderCircleIcon,
+  MessageCircleQuestionIcon,
+  NetworkIcon,
+  PuzzleIcon,
+  RotateCcwIcon,
+  ServerIcon,
+  TerminalIcon,
   Trash2Icon,
   Undo2Icon,
   UserIcon,
@@ -94,11 +106,22 @@ import { Spinner } from "@/components/ui/spinner"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace"
 import { useI18n } from "@/i18n"
 import {
   aiApi,
   type AIMessage,
   type AIEscalation,
+  type AIToolCall,
 } from "@/lib/api/ai"
 import { filesApi } from "@/lib/api/files"
 import { supportApi } from "@/lib/api/support"
@@ -160,7 +183,8 @@ function messageText(message: AIMessage) {
 }
 
 function agentMessagesToChat(messages: AIMessage[]) {
-  return messages.flatMap((message, index) => {
+  const items: AIMessage[] = []
+  messages.forEach((message, index) => {
     const blocks = Array.isArray(message.blocks)
       ? message.blocks
       : Array.isArray(message.parts)
@@ -174,18 +198,208 @@ function agentMessagesToChat(messages: AIMessage[]) {
       (typeof message.content === "string"
         ? message.content
         : (message.text ?? ""))
-    if (!text.trim()) {
-      return []
-    }
-    return [
-      {
+    if (text.trim()) {
+      items.push({
         id: message.id ?? `agent-${index}`,
         role: message.role === "user" ? "user" : "assistant",
         text,
         createdAt: message.time ?? message.createdAt,
-      } satisfies AIMessage,
-    ]
+      })
+    }
+    // Old AIView us(): one shared list across ALL messages, so a tool_result
+    // that arrives in a later message still resolves the earlier tool_use.
+    for (const block of blocks) {
+      if (block.type === "tool_use" && block.id) {
+        items.push({
+          id: `chat-tool-${block.id}`,
+          role: "assistant",
+          tool: {
+            id: block.id,
+            name: block.name || "tool",
+            status: "running",
+            message: "",
+            input: block.input ?? null,
+            output: "",
+            error: "",
+            updatedAt: message.time ?? message.createdAt ?? "",
+          },
+        })
+      } else if (block.type === "tool_result" && block.toolUseId) {
+        const target = items.find(
+          (item) => item.tool?.id === block.toolUseId
+        )
+        if (target?.tool) {
+          target.tool = {
+            ...target.tool,
+            status: block.isError ? "error" : "completed",
+            output: block.isError
+              ? ""
+              : (block.content ?? block.output ?? ""),
+            error: block.isError
+              ? (block.content ?? block.output ?? "")
+              : "",
+          }
+        }
+      }
+    }
   })
+  return items
+}
+
+// Compact trace line in the style of coding agents (Claude Code / Codex /
+// Cursor): icon + human label + one-line argument summary + status. Expand
+// for the raw payload; no bordered card and no per-call avatar.
+const TOOL_SUMMARY_KEYS = [
+  "command",
+  "cmd",
+  "path",
+  "filePath",
+  "file_path",
+  "file",
+  "query",
+  "url",
+  "question",
+  "title",
+  "name",
+  "description",
+  "prompt",
+  "message",
+]
+
+function toolInputSummary(input: unknown): string {
+  if (input == null) return ""
+  if (typeof input === "string") return input.replace(/\s+/g, " ").trim()
+  if (typeof input !== "object") return String(input)
+  const record = input as Record<string, unknown>
+  const candidates = [
+    ...TOOL_SUMMARY_KEYS.map((key) => record[key]),
+    ...Object.values(record),
+  ]
+  for (const value of candidates) {
+    if (typeof value === "string" && value.trim()) {
+      return value.replace(/\s+/g, " ").trim()
+    }
+  }
+  return ""
+}
+
+function toolGlyph(name: string) {
+  if (name === "shell_exec" || name.startsWith("console_")) {
+    return <TerminalIcon />
+  }
+  if (name.startsWith("web_")) return <GlobeIcon />
+  if (name.startsWith("server_")) return <ServerIcon />
+  if (name.startsWith("schedule_")) return <ClockIcon />
+  if (name.startsWith("plugin_")) return <PuzzleIcon />
+  if (name.startsWith("network_")) return <NetworkIcon />
+  if (name.startsWith("backup_")) return <ArchiveIcon />
+  if (name.startsWith("rollback_")) return <RotateCcwIcon />
+  if (name === "ask_user") return <MessageCircleQuestionIcon />
+  if (name.startsWith("file_") || name === "download_file") return <FileIcon />
+  return <WrenchIcon />
+}
+
+function formatToolValue(value: unknown): string {
+  if (typeof value === "string") return value
+  try {
+    return JSON.stringify(value, null, 2)
+  } catch {
+    return String(value)
+  }
+}
+
+function ToolCallCard({
+  call,
+  label,
+}: {
+  call: AIToolCall
+  label: (key: string, fallback?: string) => string
+}) {
+  const [open, setOpen] = useState(false)
+  const title = label(`server.ai.toolNames.${call.name}`, call.name)
+  const statusText = label(`server.ai.toolStatus.${call.status}`, call.status)
+  const summary = toolInputSummary(call.input) || call.message
+  const hasDetail = Boolean(
+    call.message || call.input != null || call.output || call.error
+  )
+  const traceStatus =
+    call.status === "error"
+      ? "error"
+      : call.status === "completed"
+        ? undefined
+        : call.status
+
+  const line = (
+    <TraceLine status={traceStatus} className="w-full">
+      <TraceIcon>{toolGlyph(call.name)}</TraceIcon>
+      <TraceTitle>{title}</TraceTitle>
+      {summary && (
+        <TraceDescription className="min-w-0 shrink truncate">
+          {summary}
+        </TraceDescription>
+      )}
+      <span className="sr-only">{statusText}</span>
+      <TraceIcon className="ml-auto">
+        {call.status === "completed" ? (
+          <CheckIcon />
+        ) : call.status === "error" ? (
+          <CircleXIcon />
+        ) : (
+          <LoaderCircleIcon className="animate-spin" />
+        )}
+      </TraceIcon>
+    </TraceLine>
+  )
+
+  if (!hasDetail) {
+    return line
+  }
+
+  return (
+    <TraceCollapsible open={open} onOpenChange={setOpen}>
+      <TraceCollapsibleTrigger
+        className="w-full"
+        aria-label={`${title} · ${statusText}`}
+      >
+        {line}
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent>
+        <div className="flex flex-col gap-3">
+          {call.message && <p className="text-sm">{call.message}</p>}
+          {call.input != null && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {label("server.ai.toolDetail.input", "Input")}
+              </span>
+              <pre className="max-h-60 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-xs whitespace-pre-wrap break-all">
+                {formatToolValue(call.input)}
+              </pre>
+            </div>
+          )}
+          {call.output && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {label("server.ai.toolDetail.output", "Output")}
+              </span>
+              <pre className="max-h-60 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-xs whitespace-pre-wrap break-all">
+                {call.output}
+              </pre>
+            </div>
+          )}
+          {call.error && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-destructive">
+                {label("server.ai.toolDetail.error", "Error")}
+              </span>
+              <pre className="max-h-60 overflow-auto rounded-md bg-destructive/10 p-2 font-mono text-xs whitespace-pre-wrap break-all text-destructive">
+                {call.error}
+              </pre>
+            </div>
+          )}
+        </div>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  )
 }
 
 export function ServerAiPage() {
@@ -207,6 +421,7 @@ export function ServerAiPage() {
   const [escalateOpen, setEscalateOpen] = useState(false)
   const [escalateText, setEscalateText] = useState("")
   const [escalationReason, setEscalationReason] = useState("")
+  const [questionAnswer, setQuestionAnswer] = useState("")
   const [fullscreen, setFullscreen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [topupOpen, setTopupOpen] = useState(false)
@@ -511,6 +726,8 @@ export function ServerAiPage() {
     [agentMessages.data]
   )
   const baseList = agentList.length > 0 ? agentList : clientList
+  const pendingQuestion = stream.pendingQuestion
+  const pendingPermission = stream.pendingPermission
   const pendingVisible =
     pendingPrompt.trim() !== "" &&
     !baseList.some(
@@ -771,6 +988,38 @@ export function ServerAiPage() {
     setPendingPrompt(payload)
     setAwaitingReply(true)
     send.mutate(payload)
+  }
+
+  function answerQuestion(reply: string) {
+    if (!pendingQuestion || !reply.trim()) {
+      return
+    }
+    const sent = stream.answerQuestion(pendingQuestion, reply.trim())
+    if (!sent) {
+      toast.add({
+        title: t("server.ai.question.sendFailed"),
+        type: "error",
+      })
+      return
+    }
+    setQuestionAnswer("")
+  }
+
+  function answerPermissionDecision(reply: "once" | "always" | "reject") {
+    if (!pendingPermission) {
+      return
+    }
+    const sent = stream.answerPermission(
+      pendingPermission.requestId,
+      reply,
+      pendingPermission.sessionId
+    )
+    if (!sent) {
+      toast.add({
+        title: t("server.ai.permission.sendFailed"),
+        type: "error",
+      })
+    }
   }
 
   const canAttachFiles = useMemo(() => {
@@ -1188,7 +1437,7 @@ export function ServerAiPage() {
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-2 px-4 py-3">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <Button
@@ -1369,7 +1618,12 @@ export function ServerAiPage() {
                   onRetry={() => void messages.refetch()}
                 />
               </div>
-            ) : list.length === 0 ? (
+            ) : list.length === 0 &&
+               !stream.text &&
+               !stream.isStreaming &&
+               !stream.pendingQuestion &&
+               !stream.pendingPermission &&
+               stream.toolCalls.length === 0 ? (
               <Empty className="h-full border-0">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1385,107 +1639,209 @@ export function ServerAiPage() {
                     <MessageScrollerContent className="py-4">
                       {list.map((message, index) => {
                         const isUser = message.role === "user"
-                        const text = messageText(message)
-                        if (!text) {
+                        if (isUser) {
+                          const text = messageText(message)
+                          if (!text) {
+                            return null
+                          }
+                          return (
+                            <MessageScrollerItem
+                              key={message.id ?? index}
+                              messageId={message.id ?? String(index)}
+                              scrollAnchor
+                            >
+                              <Message align="end">
+                                <MessageAvatar>
+                                  <UserIcon className="size-4" />
+                                </MessageAvatar>
+                                <MessageContent>
+                                  <Bubble align="end" variant="default">
+                                    <BubbleContent className="whitespace-pre-wrap">
+                                      {text}
+                                    </BubbleContent>
+                                  </Bubble>
+                                  {message.createdAt && (
+                                    <MessageFooter>
+                                      {formatDateTime(message.createdAt)}
+                                    </MessageFooter>
+                                  )}
+                                </MessageContent>
+                              </Message>
+                            </MessageScrollerItem>
+                          )
+                        }
+                        // One assistant turn is one Message row: its Trace
+                        // lines and text are parts of the same MessageContent.
+                        // Consecutive tools render as lines in one Trace.
+                        if (index > 0 && list[index - 1].role !== "user") {
+                          return null
+                        }
+                        const run: AIMessage[] = []
+                        for (
+                          let cursor = index;
+                          cursor < list.length && list[cursor].role !== "user";
+                          cursor += 1
+                        ) {
+                          run.push(list[cursor])
+                        }
+                        const parts: ReactNode[] = []
+                        for (
+                          let cursor = 0;
+                          cursor < run.length;
+                          cursor += 1
+                        ) {
+                          const item = run[cursor]
+                          if (item.tool) {
+                            const traceKey =
+                              item.id ?? `trace-${index}-${cursor}`
+                            const lines: ReactNode[] = []
+                            for (
+                              ;
+                              cursor < run.length && run[cursor].tool;
+                              cursor += 1
+                            ) {
+                              const toolItem = run[cursor]
+                              lines.push(
+                                <ToolCallCard
+                                  key={toolItem.id ?? `${traceKey}-${cursor}`}
+                                  call={toolItem.tool!}
+                                  label={(key, fallback) =>
+                                    t(key as never, {
+                                      defaultValue: fallback ?? "",
+                                    })
+                                  }
+                                />
+                              )
+                            }
+                            cursor -= 1
+                            parts.push(<Trace key={traceKey}>{lines}</Trace>)
+                            continue
+                          }
+                          const text = messageText(item)
+                          if (!text) {
+                            continue
+                          }
+                          parts.push(
+                            <div
+                              key={
+                                item.id ?? `${message.id ?? index}-${cursor}`
+                              }
+                              className="flex flex-col gap-2.5"
+                            >
+                              <Bubble align="start" variant="ghost">
+                                <BubbleContent>
+                                  <div className="markdown gap-2 text-sm leading-6">
+                                    <ReactMarkdown
+                                      remarkPlugins={[remarkGfm]}
+                                    >
+                                      {text}
+                                    </ReactMarkdown>
+                                  </div>
+                                </BubbleContent>
+                              </Bubble>
+                              {item.createdAt && (
+                                <MessageFooter>
+                                  {formatDateTime(item.createdAt)}
+                                </MessageFooter>
+                              )}
+                            </div>
+                          )
+                        }
+                        if (parts.length === 0) {
                           return null
                         }
                         return (
                           <MessageScrollerItem
                             key={message.id ?? index}
                             messageId={message.id ?? String(index)}
-                            scrollAnchor={isUser}
                           >
-                            <Message align={isUser ? "end" : "start"}>
+                            <Message align="start">
                               <MessageAvatar>
-                                {isUser ? (
-                                  <UserIcon className="size-4" />
-                                ) : (
-                                  <BotIcon className="size-4" />
-                                )}
+                                <BotIcon className="size-4" />
                               </MessageAvatar>
-                              <MessageContent>
-                                <Bubble
-                                  align={isUser ? "end" : "start"}
-                                  variant={isUser ? "default" : "ghost"}
-                                >
-                                  <BubbleContent
-                                    className={
-                                      isUser ? "whitespace-pre-wrap" : ""
-                                    }
-                                  >
-                                    {isUser ? (
-                                      text
-                                    ) : (
-                                      <div className="markdown gap-2 text-sm leading-6">
-                                        <ReactMarkdown
-                                          remarkPlugins={[remarkGfm]}
-                                        >
-                                          {text}
-                                        </ReactMarkdown>
-                                      </div>
-                                    )}
-                                  </BubbleContent>
-                                </Bubble>
-                                {message.createdAt && (
-                                  <MessageFooter>
-                                    {formatDateTime(message.createdAt)}
-                                  </MessageFooter>
-                                )}
+                              <MessageContent className="min-w-0 max-w-full">
+                                {parts}
                               </MessageContent>
                             </Message>
                           </MessageScrollerItem>
                         )
                       })}
-                      {(stream.text || stream.isStreaming) && (
-                        <MessageScrollerItem messageId="streaming-reply">
-                          <Message align="start">
-                            <MessageAvatar>
-                              <BotIcon className="size-4" />
-                            </MessageAvatar>
-                            <MessageContent>
-                              <Bubble align="start" variant="ghost">
-                                <BubbleContent>
-                                  <div className="text-sm leading-6">
-                                    <ReactMarkdown
-                                      remarkPlugins={[remarkGfm]}
-                                      components={{
-                                        p: ({ children }) => (
-                                          <span>{children}</span>
-                                        ),
-                                      }}
-                                    >
-                                      {stream.text}
-                                    </ReactMarkdown>
-                                    {stream.isStreaming && (
-                                      <span className="ml-0.5 inline-block animate-caret-blink">
-                                        ▋
+                      {(() => {
+                        const liveCalls = stream.toolCalls.filter(
+                          (call) =>
+                            !list.some(
+                              (message) => message.tool?.id === call.id
+                            )
+                        )
+                        const hasText = Boolean(
+                          stream.text || stream.isStreaming
+                        )
+                        if (
+                          liveCalls.length === 0 &&
+                          !hasText &&
+                          !awaitingReply
+                        ) {
+                          return null
+                        }
+                        return (
+                          <MessageScrollerItem messageId="streaming-reply">
+                            <Message align="start">
+                              <MessageAvatar>
+                                <BotIcon className="size-4" />
+                              </MessageAvatar>
+                              <MessageContent className="min-w-0 max-w-full">
+                                {liveCalls.length > 0 && (
+                                  <Trace>
+                                    {liveCalls.map((call) => (
+                                      <ToolCallCard
+                                        key={call.id}
+                                        call={call}
+                                        label={(key, fallback) =>
+                                          t(key as never, {
+                                            defaultValue: fallback ?? "",
+                                          })
+                                        }
+                                      />
+                                    ))}
+                                  </Trace>
+                                )}
+                                {hasText && (
+                                  <Bubble align="start" variant="ghost">
+                                    <BubbleContent>
+                                      <div className="text-sm leading-6">
+                                        <ReactMarkdown
+                                          remarkPlugins={[remarkGfm]}
+                                          components={{
+                                            p: ({ children }) => (
+                                              <span>{children}</span>
+                                            ),
+                                          }}
+                                        >
+                                          {stream.text}
+                                        </ReactMarkdown>
+                                        {stream.isStreaming && (
+                                          <span className="ml-0.5 inline-block animate-caret-blink">
+                                            ▋
+                                          </span>
+                                        )}
+                                      </div>
+                                    </BubbleContent>
+                                  </Bubble>
+                                )}
+                                {awaitingReply && !hasText && (
+                                  <Bubble align="start" variant="muted">
+                                    <BubbleContent className="flex items-center gap-2 text-muted-foreground">
+                                      <span className="shimmer">
+                                        {t("server.ai.thinking")}
                                       </span>
-                                    )}
-                                  </div>
-                                </BubbleContent>
-                              </Bubble>
-                            </MessageContent>
-                          </Message>
-                        </MessageScrollerItem>
-                      )}
-                      {awaitingReply && !stream.text && !stream.isStreaming && (
-                        <MessageScrollerItem messageId="awaiting-reply">
-                          <Message align="start">
-                            <MessageAvatar>
-                              <BotIcon className="size-4" />
-                            </MessageAvatar>
-                            <MessageContent>
-                              <Bubble align="start" variant="muted">
-                                <BubbleContent className="flex items-center gap-2 text-muted-foreground">
-                                  <span className="shimmer">
-                                    {t("server.ai.thinking")}
-                                  </span>
-                                </BubbleContent>
-                              </Bubble>
-                            </MessageContent>
-                          </Message>
-                        </MessageScrollerItem>
-                      )}
+                                    </BubbleContent>
+                                  </Bubble>
+                                )}
+                              </MessageContent>
+                            </Message>
+                          </MessageScrollerItem>
+                        )
+                      })()}
                       {pendingEscalation && (
                         <MessageScrollerItem messageId="escalation-confirm">
                           <Message align="start">
@@ -1551,6 +1907,142 @@ export function ServerAiPage() {
                           </Message>
                         </MessageScrollerItem>
                       )}
+                      {pendingPermission && (
+                        <MessageScrollerItem messageId="ai-permission-request">
+                          <Message align="start">
+                            <MessageAvatar>
+                              <ShieldAlertIcon className="size-4" />
+                            </MessageAvatar>
+                            <MessageContent className="min-w-0 max-w-full">
+                              <div className="flex flex-col gap-3 rounded-lg border border-warning/50 bg-warning/5 px-3 py-3">
+                                <div className="flex flex-col gap-1">
+                                  <p className="text-sm font-medium">
+                                    {t("server.ai.permission.title")}
+                                  </p>
+                                  <span className="inline-flex w-fit rounded-md border border-warning/50 bg-warning/10 px-2 py-0.5 font-mono text-xs">
+                                    {pendingPermission.permission}
+                                  </span>
+                                </div>
+                                {pendingPermission.patterns.length > 0 && (
+                                  <div className="flex flex-col gap-1">
+                                    <span className="text-xs text-muted-foreground">
+                                      {t("server.ai.permission.patterns")}
+                                    </span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {pendingPermission.patterns.map(
+                                        (pattern) => (
+                                          <code
+                                            key={pattern}
+                                            className="rounded bg-muted px-1.5 py-0.5 text-xs"
+                                          >
+                                            {pattern}
+                                          </code>
+                                        )
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+                                <div className="flex flex-wrap gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() =>
+                                      answerPermissionDecision("once")
+                                    }
+                                  >
+                                    {t("server.ai.permission.allowOnce")}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                      answerPermissionDecision("always")
+                                    }
+                                  >
+                                    {t("server.ai.permission.allowAlways")}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() =>
+                                      answerPermissionDecision("reject")
+                                    }
+                                  >
+                                    {t("server.ai.permission.reject")}
+                                  </Button>
+                                </div>
+                              </div>
+                            </MessageContent>
+                          </Message>
+                        </MessageScrollerItem>
+                      )}
+                      {pendingQuestion && (
+                        <MessageScrollerItem messageId="ask-user-question">
+                          <Message align="start">
+                            <MessageAvatar>
+                              <BotIcon className="size-4" />
+                            </MessageAvatar>
+                            <MessageContent className="min-w-0 max-w-full">
+                              <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 px-3 py-3">
+                                <p className="text-sm font-medium">
+                                  {pendingQuestion.question}
+                                </p>
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                  {pendingQuestion.options.map((option) => (
+                                    <Button
+                                      key={option.label}
+                                      type="button"
+                                      variant="outline"
+                                      className="h-auto flex-col items-start gap-1 whitespace-normal p-3 text-left"
+                                      onClick={() => answerQuestion(option.label)}
+                                    >
+                                      <span className="text-sm font-medium">
+                                        {option.label}
+                                      </span>
+                                      {option.description && (
+                                        <span className="text-xs font-normal text-muted-foreground">
+                                          {option.description}
+                                        </span>
+                                      )}
+                                    </Button>
+                                  ))}
+                                </div>
+                                {pendingQuestion.allowCustom && (
+                                  <div className="flex items-center gap-2">
+                                    <Input
+                                      value={questionAnswer}
+                                      placeholder={t(
+                                        "server.ai.question.customPlaceholder"
+                                      )}
+                                      onChange={(event) =>
+                                        setQuestionAnswer(event.target.value)
+                                      }
+                                      onKeyDown={(event) => {
+                                        if (event.key === "Enter") {
+                                          event.preventDefault()
+                                          answerQuestion(questionAnswer)
+                                        }
+                                      }}
+                                    />
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      disabled={!questionAnswer.trim()}
+                                      onClick={() =>
+                                        answerQuestion(questionAnswer)
+                                      }
+                                    >
+                                      {t("server.ai.question.send")}
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            </MessageContent>
+                          </Message>
+                        </MessageScrollerItem>
+                      )}
                     </MessageScrollerContent>
                   </MessageScrollerViewport>
                   <MessageScrollerButton />
@@ -1560,7 +2052,7 @@ export function ServerAiPage() {
           </div>
 
           <form
-            className="flex flex-col"
+            className="flex shrink-0 flex-col"
             onSubmit={(event) => {
               event.preventDefault()
               submit()

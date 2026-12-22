@@ -2883,6 +2883,74 @@
         "pro": { "label": "Pro", "description": "Balanced quality and cost (×5)" },
         "fast": { "label": "Fast", "description": "Fastest and cheapest (×1), default for everyday use" }
       }
+      ,"question": {
+        "customPlaceholder": "Or type your own idea…",
+        "send": "Send",
+        "sendFailed": "Failed to send answer"
+      }
+      ,"permission": {
+        "title": "AI is requesting to perform an action",
+        "patterns": "Applies to",
+        "allowOnce": "Allow once",
+        "allowAlways": "Always allow",
+        "reject": "Reject",
+        "sendFailed": "Failed to send decision"
+      }
+      ,"toolStatus": {
+        "pending": "preparing",
+        "running": "running",
+        "completed": "done",
+        "error": "incomplete"
+      }
+      ,"toolNames": {
+        "server_status": "Check server status",
+        "console_read": "Read console logs",
+        "console_send": "Send a console command",
+        "server_start": "Start the server",
+        "server_stop": "Stop the server",
+        "server_restart": "Restart the server",
+        "server_kill": "Force-kill the server",
+        "schedule_list": "List scheduled tasks",
+        "schedule_get": "View a scheduled task",
+        "schedule_create": "Create a scheduled task",
+        "schedule_update": "Update a scheduled task",
+        "schedule_delete": "Delete a scheduled task",
+        "schedule_run_now": "Run a scheduled task now",
+        "file_list": "Browse files",
+        "file_read": "Read a file",
+        "file_write": "Edit a file",
+        "file_mkdir": "Create a folder",
+        "download_file": "Download a file to the server",
+        "web_search": "Search the web",
+        "web_fetch": "Read a web page",
+        "shell_exec": "Run a command",
+        "plugin_search": "Search plugins",
+        "plugin_install": "Install a plugin",
+        "plugin_list": "List installed plugins",
+        "plugin_get": "Check plugin install progress",
+        "plugin_remove": "Uninstall a plugin",
+        "startup_variables_list": "View launch settings",
+        "startup_variables_update": "Update launch settings",
+        "network_list_ports": "View ports",
+        "network_check_port": "Check port availability",
+        "network_add_ports": "Open ports",
+        "network_release_port": "Release a port",
+        "game_versions": "Look up game versions",
+        "resolve_server_download": "Resolve official download",
+        "rollback_list": "View restore points",
+        "rollback_get": "View restore point details",
+        "rollback_create": "Create a restore point",
+        "backup_list": "View backups",
+        "backup_get": "View backup details",
+        "backup_create": "Create a backup",
+        "vnc_status": "Check screen service status",
+        "ask_user": "Ask you a question"
+      }
+      ,"toolDetail": {
+        "input": "Input",
+        "output": "Output",
+        "error": "Error"
+      }
       ,"undo": {
         "headerButton": "Undo assistant changes",
         "headerHint": "Roll the server back to before this chat started (restarts the server)"
