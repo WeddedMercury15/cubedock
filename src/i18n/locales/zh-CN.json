@@ -2844,6 +2844,138 @@
       "deleteTitle": "删除 AI 会话",
       "deleteDescription": "删除后该会话记录无法恢复，已执行的服务器操作不会撤销。",
       "deleted": "会话已删除"
+      ,"modelLabel": "模型档位"
+      ,"connected": "已连接"
+      ,"idle": "就绪"
+      ,"enterFullscreen": "进入全屏"
+      ,"exitFullscreen": "退出全屏"
+      ,"hideSessions": "收起会话列表"
+      ,"showSessions": "展开会话列表"
+      ,"sessionMenu": {
+        "rename": "重命名",
+        "renameTitle": "重命名会话",
+        "renamePlaceholder": "输入会话名称",
+        "archive": "归档会话",
+        "unarchive": "取消归档",
+        "copyId": "复制会话 ID",
+        "copyIdHint": "用于工单排查时定位会话",
+        "delete": "删除会话",
+        "deleteTitle": "删除 AI 会话",
+        "deleteHint": "删除后该会话记录无法恢复，已执行的服务器操作不会撤销。",
+        "renamed": "会话已重命名",
+        "renameFailed": "重命名会话失败",
+        "archived": "会话已归档",
+        "unarchived": "会话已取消归档",
+        "updateFailed": "更新会话失败",
+        "copied": "会话 ID 已复制",
+        "copyFailed": "复制失败",
+        "deleted": "会话已删除",
+        "deleteFailed": "删除会话失败"
+      }
+      ,"status": {
+        "thinking": "AI 正在思考…",
+        "workingOn": "正在执行 {action}…"
+      }
+      ,"tiers": {
+        "standard": { "label": "强力", "description": "能力最强（消耗 ×25），复杂任务首选" },
+        "pro": { "label": "均衡", "description": "效果与消耗均衡（消耗 ×5）" },
+        "fast": { "label": "快速", "description": "响应快、消耗最省（消耗 ×1），默认推荐" }
+      }
+      ,"undo": {
+        "headerButton": "撤销助手改动",
+        "headerHint": "把服务器回档到本次对话开始之前（会重启服务器）"
+      }
+      ,"composer": {
+        "attach": "添加附件",
+        "record": "语音输入",
+        "recording": "录音中，点击结束",
+        "transcribing": "正在转写…",
+        "attachmentAttached": "已添加附件：{name}",
+        "attachmentFailed": "附件上传失败",
+        "attachPermission": "没有文件上传权限",
+        "voiceUnsupported": "当前浏览器不支持语音输入",
+        "voiceInsecure": "语音输入需要 HTTPS 或 localhost",
+        "voiceFailed": "语音转写失败",
+        "voiceNoSpeech": "未识别到语音",
+        "attachHint": "附件将上传到服务器当前会话目录，供 AI 读取"
+      }
+      ,"rollbackModal": {
+        "title": "回滚 AI 会话",
+        "warning": "这会把服务器回档到本次 AI 会话开始前的回档点。当前服务器文件可能被替换，如果以后还需要它们，请先创建备份。",
+        "aiSession": "AI 会话",
+        "status": "状态",
+        "started": "开始时间",
+        "reasonPlaceholder": "为什么要回滚这个 AI 会话？",
+        "oldSessionWarning": "该 AI 会话开始已超过 {hours} 小时。回滚会把服务器档位退回到会话开始之前，之后这{hours}小时内玩家建造与存档都会丢失，且无法恢复。",
+        "nameConfirmPlaceholder": "如确认要回档，请输入服务器名称「{name}」以二次确认",
+        "reasonTooLong": "回滚原因需在 255 个字符以内。",
+        "cancel": "取消",
+        "rollbackSession": "回滚会话"
+      }
+      ,"sessionStatus": {
+        "active": "进行中",
+        "completed": "已结束",
+        "failed": "失败",
+        "rolled_back": "已回滚"
+      }
+      ,"quota": {
+        "title": "账户 AI 额度",
+        "percent": "剩余 {percent}%",
+        "remaining": "剩余 {remaining}",
+        "buyMore": "充值",
+        "monthlyRemaining": "本月额度 {remaining}",
+        "permanent": "永久余额 {remaining}",
+        "exhausted": "额度已用尽"
+      }
+      ,"lowBalance": {
+        "low": "AI 额度偏低（约剩 {remaining}），建议及时加购",
+        "critical": "AI 额度即将用尽（约剩 {remaining}），建议尽快加购",
+        "empty": "AI 额度已用尽，加购后即可继续对话"
+      }
+      ,"topup": {
+        "title": "购买 AI 额度",
+        "subtitle": "账户通用额度，购买后立即到账，永久有效，不限服务器。",
+        "buy": "钱包支付",
+        "confirmTitle": "确认购买 AI 额度",
+        "confirmContent": "即将购买 {tokens} token，价格 {price} 元，将从钱包余额扣款并计入账户永久额度。确认后立即扣款且不可撤销。",
+        "confirmPay": "确认支付",
+        "success": "已购买 {tokens} token，账户额度已到账",
+        "failed": "购买失败，请稍后重试",
+        "empty": "暂无可用充值包",
+        "packTitle": "{amount} token",
+        "tokens": "{count} token",
+        "price": "{price} 元",
+        "trialTag": "新人专享",
+        "trialNote": "每个账号限购一次"
+      }
+      ,"escalate": {
+        "button": "转人工",
+        "title": "转人工 / 提交工单",
+        "confirm": "发送工单",
+        "success": "工单 {number} 已提交，我们会尽快为您处理",
+        "failed": "工单提交失败，请稍后再试",
+        "hint": "麻烦简单说说您遇到的情况，以及希望我们怎么帮您。写清楚一些，我们就能更快跟进。输入「转人工」也会打开此窗口。",
+        "requestLabel": "情况说明",
+        "requestPlaceholder": "例如：想关掉 BlueMap 的网页地图，让助手操作后插件好像还在加载，希望帮忙彻底关掉并确认服务器正常。",
+        "minHint": "建议不少于 {min} 字，方便我们准确了解",
+        "subject": "需要协助：{hint}",
+        "subjectFallback": "需要人工协助",
+        "bodyIntro": "您好，我在使用 AI 助手时遇到了需要人工协助的问题，麻烦帮忙看一下。",
+        "bodyRequestLabel": "我的情况：",
+        "noSession": "建议先和助手简单聊几句，再提交工单，我们会更好理解您的服务器上下文。",
+        "confirmCard": {
+          "title": "确认转人工？",
+          "hint": "助手希望把这个问题转交人工客服。请核对下方说明后再确认提交工单；未确认前不会发送。",
+          "reasonLabel": "要告诉客服的情况",
+          "confirm": "确认转人工",
+          "cancel": "暂不",
+          "confirmedToast": "工单 {number} 已提交，我们会尽快为您处理",
+          "dismissedToast": "已取消，未创建工单",
+          "confirmFailed": "工单创建失败，请稍后再试",
+          "dismissFailed": "取消失败，请稍后再试",
+          "reasonTooShort": "请再补充一点说明（至少 {min} 个字）"
+        }
+      }
     },
     "network": {
       "title": "网络",

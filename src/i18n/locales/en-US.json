@@ -2844,6 +2844,138 @@
       "deleteTitle": "Delete AI session",
       "deleteDescription": "The session history will be permanently removed. Server changes are not reverted.",
       "deleted": "Session deleted"
+      ,"modelLabel": "Model tier"
+      ,"connected": "connected"
+      ,"idle": "ready"
+      ,"enterFullscreen": "Enter fullscreen"
+      ,"exitFullscreen": "Exit fullscreen"
+      ,"hideSessions": "Hide sessions"
+      ,"showSessions": "Show sessions"
+      ,"sessionMenu": {
+        "rename": "Rename",
+        "renameTitle": "Rename session",
+        "renamePlaceholder": "Enter a session name",
+        "archive": "Archive session",
+        "unarchive": "Unarchive session",
+        "copyId": "Copy session ID",
+        "copyIdHint": "Use this ID to locate the session in support tickets.",
+        "delete": "Delete session",
+        "deleteTitle": "Delete AI session",
+        "deleteHint": "The session history will be permanently removed. Server changes are not reverted.",
+        "renamed": "Session renamed",
+        "renameFailed": "Failed to rename session",
+        "archived": "Session archived",
+        "unarchived": "Session unarchived",
+        "updateFailed": "Failed to update session",
+        "copied": "Session ID copied",
+        "copyFailed": "Failed to copy",
+        "deleted": "Session deleted",
+        "deleteFailed": "Failed to delete session"
+      }
+      ,"status": {
+        "thinking": "AI is thinking…",
+        "workingOn": "Working on {action}…"
+      }
+      ,"tiers": {
+        "standard": { "label": "Standard", "description": "Best quality (costs ×25), for harder tasks" },
+        "pro": { "label": "Pro", "description": "Balanced quality and cost (×5)" },
+        "fast": { "label": "Fast", "description": "Fastest and cheapest (×1), default for everyday use" }
+      }
+      ,"undo": {
+        "headerButton": "Undo assistant changes",
+        "headerHint": "Roll the server back to before this chat started (restarts the server)"
+      }
+      ,"composer": {
+        "attach": "Add attachment",
+        "record": "Voice input",
+        "recording": "Recording, click to stop",
+        "transcribing": "Transcribing…",
+        "attachmentAttached": "Attached: {name}",
+        "attachmentFailed": "Attachment upload failed",
+        "attachPermission": "No file upload permission",
+        "voiceUnsupported": "Voice input is not supported in this browser",
+        "voiceInsecure": "Voice input requires HTTPS or localhost",
+        "voiceFailed": "Voice transcription failed",
+        "voiceNoSpeech": "No speech detected",
+        "attachHint": "Files are uploaded to the current session directory for the AI to read"
+      }
+      ,"rollbackModal": {
+        "title": "Rollback AI session",
+        "warning": "This rolls the server back to the restore point taken before this AI session. Current server files may be replaced, so create a backup first if you might need them later.",
+        "aiSession": "AI session",
+        "status": "Status",
+        "started": "Started",
+        "reasonPlaceholder": "Why are you rolling back this AI session?",
+        "oldSessionWarning": "This AI session started more than {hours} hours ago. Rolling back restores the server to its pre-session state — every player build and save from those {hours} hours will be lost permanently.",
+        "nameConfirmPlaceholder": "Type the server name \"{name}\" to confirm",
+        "reasonTooLong": "Rollback reason must stay within 255 characters.",
+        "cancel": "Cancel",
+        "rollbackSession": "Rollback session"
+      }
+      ,"sessionStatus": {
+        "active": "active",
+        "completed": "finished",
+        "failed": "failed",
+        "rolled_back": "rolled back"
+      }
+      ,"quota": {
+        "title": "Account AI balance",
+        "percent": "{percent}% left",
+        "remaining": "{remaining} left",
+        "buyMore": "Top up",
+        "monthlyRemaining": "Monthly {remaining}",
+        "permanent": "Permanent {remaining}",
+        "exhausted": "Balance exhausted"
+      }
+      ,"lowBalance": {
+        "low": "AI balance is low (about {remaining} left) — consider topping up",
+        "critical": "AI balance is nearly exhausted (about {remaining} left) — top up soon",
+        "empty": "AI balance exhausted — top up to keep chatting"
+      }
+      ,"topup": {
+        "title": "Buy AI credits",
+        "subtitle": "Account-wide balance. Credits apply immediately, never expire, and work on every server.",
+        "buy": "Pay with wallet",
+        "confirmTitle": "Confirm AI credit purchase",
+        "confirmContent": "You are about to buy {tokens} tokens for {price}. The amount will be charged to your wallet and credited to your permanent account balance. Payment is immediate and cannot be undone.",
+        "confirmPay": "Confirm payment",
+        "success": "Purchased {tokens} tokens. Account balance updated.",
+        "failed": "Purchase failed. Please try again.",
+        "empty": "No top-up packs available",
+        "packTitle": "{amount} tokens",
+        "tokens": "{count} tokens",
+        "price": "{price}",
+        "trialTag": "New-user exclusive",
+        "trialNote": "One per account"
+      }
+      ,"escalate": {
+        "button": "Talk to a human",
+        "title": "Talk to a human",
+        "confirm": "Send ticket",
+        "success": "Ticket {number} submitted. We'll follow up with you shortly.",
+        "failed": "We couldn't submit the ticket. Please try again.",
+        "hint": "Please briefly describe what happened and how we can help. Typing \"talk to a human\" also opens this form.",
+        "requestLabel": "What can we help with?",
+        "requestPlaceholder": "e.g. I'd like BlueMap's web map turned off. After the assistant tried, the plugin still seems to load — could you fully disable it and check that the server is healthy?",
+        "minHint": "Please write at least {min} characters so we can understand",
+        "subject": "Need help: {hint}",
+        "subjectFallback": "Need human help",
+        "bodyIntro": "Hi — I could use a hand with something the AI assistant couldn't fully resolve. Thanks for taking a look.",
+        "bodyRequestLabel": "My situation:",
+        "noSession": "It helps if you chat with the assistant a bit first, so we have more context about your server.",
+        "confirmCard": {
+          "title": "Talk to a human?",
+          "hint": "The assistant would like to hand this over to human support. Review the summary below, then confirm to open a ticket. Nothing is sent until you confirm.",
+          "reasonLabel": "What to tell support",
+          "confirm": "Confirm handoff",
+          "cancel": "Not now",
+          "confirmedToast": "Ticket {number} submitted. We'll follow up with you shortly.",
+          "dismissedToast": "Cancelled — no ticket was created.",
+          "confirmFailed": "We couldn't open the ticket. Please try again in a moment.",
+          "dismissFailed": "Couldn't cancel the request. Please try again.",
+          "reasonTooShort": "Please add a little more detail (at least {min} characters)."
+        }
+      }
     },
     "network": {
       "title": "Network",

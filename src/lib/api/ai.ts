@@ -6,6 +6,7 @@ export type AISession = {
   summary?: string
   status?: string
   modelAlias?: string
+  archivedAt?: string
   createdAt?: string
   updatedAt?: string
 }
@@ -39,6 +40,48 @@ export type AISessionToken = {
   token: string
   expiresAt?: string
   permissions?: string[]
+}
+
+export type AIModelTier = {
+  alias: string
+  key?: string
+  label?: string
+  description?: string
+  remaining?: number
+  quota?: number
+  weight?: number
+}
+
+export type AIUsage = {
+  remainingAu?: number
+  accountBalanceAu?: number
+  heldAu?: number
+  monthlyRemainingAu?: number
+  permanentAu?: number
+  referenceAu?: number
+  requestCount?: number
+  totalTokens?: number
+  modelTiers?: AIModelTier[]
+}
+
+export type AIEscalation = {
+  id: string
+  status?: string
+  reason?: string
+  tried?: string
+  ticketNumber?: string
+  createdAt?: string
+}
+
+export type AITopupPack = {
+  id: string
+  tokens?: number
+  price?: string | number
+  firstPurchaseOnly?: boolean
+}
+
+export type AITopupPackList = {
+  packs?: AITopupPack[]
 }
 
 async function readAgentError(response: Response) {
@@ -182,10 +225,57 @@ export const aiApi = {
       `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/rollback/`,
       { reason }
     ),
+  updateSession: (
+    uuid: string,
+    id: string,
+    body: { modelAlias?: string; title?: string; archived?: boolean }
+  ) =>
+    api.patch<AISession>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/`,
+      body
+    ),
+  abort: (uuid: string, id: string, token: string) =>
+    agentAIRequest(uuid, `/ai/sessions/${encodeURIComponent(id)}/abort`, token, {
+      method: "POST",
+    }),
+  escalations: (uuid: string, id: string) =>
+    api.get<AIEscalation[]>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/escalation/`
+    ),
+  confirmEscalation: (
+    uuid: string,
+    id: string,
+    escalationId: string,
+    body: { reason?: string } = {}
+  ) =>
+    api.post<{ ticketNumber?: string }>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/escalation/${encodeURIComponent(escalationId)}/confirm/`,
+      body
+    ),
+  dismissEscalation: (uuid: string, id: string, escalationId: string) =>
+    api.post<unknown>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/sessions/${encodeURIComponent(id)}/escalation/${encodeURIComponent(escalationId)}/dismiss/`,
+      {}
+    ),
   usage: (uuid: string) =>
-    api.get<Record<string, unknown>>(
+    api.get<AIUsage>(
       `/api/client/servers/${encodeURIComponent(uuid)}/ai/usage/`
     ),
+  transcribeAudio: (uuid: string, blob: Blob) => {
+    const form = new FormData()
+    form.append("audio", blob, "voice-input.webm")
+    return api.postForm<{ text?: string }>(
+      `/api/client/servers/${encodeURIComponent(uuid)}/ai/audio/transcriptions/`,
+      form,
+      { signal: AbortSignal.timeout(90_000) }
+    )
+  },
+  topupPacks: () => api.get<AITopupPackList>("/api/client/ai-token-topups/"),
+  purchaseTopup: (packId: string) =>
+    api.post<unknown>("/api/client/ai-token-topups/", {
+      packId,
+      paymentMethod: "wallet",
+    }),
   sqlAssist: (
     uuid: string,
     body: {

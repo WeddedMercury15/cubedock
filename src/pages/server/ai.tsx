@@ -1,27 +1,47 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { useParams } from "@tanstack/react-router"
+import { useNavigate, useParams } from "@tanstack/react-router"
 import {
   ArrowUpIcon,
   BotIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  CopyIcon,
+  EllipsisIcon,
+  FileIcon,
+  ImageIcon,
+  HeadsetIcon,
+  Maximize2Icon,
+  MicIcon,
+  Minimize2Icon,
+  PaperclipIcon,
+  PencilIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   PlusIcon,
   RefreshCwIcon,
+  SquareIcon,
   Trash2Icon,
   Undo2Icon,
   UserIcon,
+  XIcon,
 } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Button } from "@/components/ui/button"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -30,6 +50,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   InputGroup,
   InputGroupAddon,
@@ -50,6 +77,12 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
+import { Progress } from "@/components/ui/progress"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -58,10 +91,48 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/toast"
 import { useI18n } from "@/i18n"
-import { aiApi, type AIMessage } from "@/lib/api/ai"
+import {
+  aiApi,
+  type AIMessage,
+  type AIEscalation,
+} from "@/lib/api/ai"
+import { filesApi } from "@/lib/api/files"
+import { supportApi } from "@/lib/api/support"
 import { formatDateTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { useAiStream } from "@/hooks/use-ai-stream"
+import { useServer } from "@/hooks/use-server"
+
+const ESCALATE_PATTERN =
+  /^(转人工|人工客服|人工|找人工|联系客服|talk\s*to\s*a\s*human|human\s*support|escalate(\s+to\s+human)?|support\s*ticket)\s*[!！.。]*$/i
+const ESCALATE_MIN_CHARS = 30
+const ESCALATION_CONFIRM_MIN_CHARS = 8
+const ROLLBACK_OLD_HOURS = 24
+const ROLLBACK_REASON_MAX = 255
+
+function formatAu(value: number) {
+  return new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 1,
+  }).format(value || 0)
+}
+
+function useUsage(uuid: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["server", uuid, "ai", "usage"],
+    queryFn: () => aiApi.usage(uuid),
+    enabled,
+    refetchInterval: (query) => {
+      const data = query.state.data
+      const balance = Number(data?.accountBalanceAu ?? 0)
+      const remaining = Number(data?.remainingAu ?? 0)
+      return balance <= 0 && remaining <= 0 ? 5000 : 20000
+    },
+  })
+}
 
 function messageText(message: AIMessage) {
   if (typeof message.content === "string") {
@@ -120,6 +191,7 @@ function agentMessagesToChat(messages: AIMessage[]) {
 export function ServerAiPage() {
   const { t } = useI18n()
   const params = useParams({ strict: false }) as { uuid?: string }
+  const navigate = useNavigate()
   const uuid = params.uuid ?? ""
   const queryClient = useQueryClient()
   const [sessionId, setSessionId] = useState("")
@@ -129,6 +201,44 @@ export function ServerAiPage() {
   const [error, setError] = useState<string | null>(null)
   const [removingSession, setRemovingSession] = useState(false)
   const [rollbackOpen, setRollbackOpen] = useState(false)
+  const [tierOpen, setTierOpen] = useState(false)
+  const [rollbackReason, setRollbackReason] = useState("")
+  const [rollbackNameConfirm, setRollbackNameConfirm] = useState("")
+  const [escalateOpen, setEscalateOpen] = useState(false)
+  const [escalateText, setEscalateText] = useState("")
+  const [escalationReason, setEscalationReason] = useState("")
+  const [fullscreen, setFullscreen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [topupOpen, setTopupOpen] = useState(false)
+  const [topupPackId, setTopupPackId] = useState("")
+  const [renameTarget, setRenameTarget] = useState<{ id: string; title: string } | null>(null)
+  const [renameValue, setRenameValue] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null)
+  type PendingImage = { name: string; mediaType: string; data: string }
+  type PendingFile = {
+    id: string
+    name: string
+    stagedPath: string
+    size: number
+    status: "uploading" | "done" | "error"
+    progress: number
+  }
+  const [pendingImages, setPendingImages] = useState<PendingImage[]>([])
+  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([])
+  const [recording, setRecording] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const recordTimerRef = useRef<number | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
+  const voiceSupported =
+    typeof window !== "undefined" &&
+    typeof window.MediaRecorder !== "undefined" &&
+    Boolean(navigator.mediaDevices?.getUserMedia)
+  const voiceSecureContext =
+    typeof window !== "undefined" &&
+    (window.isSecureContext || window.location.hostname === "localhost")
 
   const sessions = useQuery({
     queryKey: ["server", uuid, "ai", "sessions"],
@@ -168,6 +278,215 @@ export function ServerAiPage() {
     staleTime: 60_000,
     refetchInterval: 60_000,
     retry: false,
+  })
+
+  const stream = useAiStream({
+    uuid,
+    sessionId,
+    token: token.data?.token,
+  })
+
+  const usage = useUsage(uuid, Boolean(uuid))
+  const server = useServer(uuid)
+  const tiers = usage.data?.modelTiers ?? []
+  const tierItems = tiers.map((tier) => {
+    const localized = tier.key
+      ? t(`server.ai.tiers.${tier.key}.label` as never, { defaultValue: "" })
+      : ""
+    const description = tier.key
+      ? t(`server.ai.tiers.${tier.key}.description` as never, {
+          defaultValue: "",
+        })
+      : ""
+    return {
+      value: tier.alias,
+      label: localized || tier.label || tier.alias,
+      description: description || tier.description || "",
+    }
+  })
+  const sessionTierAlias = currentSession?.modelAlias
+  const selectedTierAlias =
+    tiers.find((tier) => tier.alias === sessionTierAlias)?.alias ??
+    tiers.find((tier) => tier.alias === "newpanel-fast")?.alias ??
+    tiers[0]?.alias ??
+    ""
+  const quotaPercent = Math.max(
+    0,
+    Math.min(
+      100,
+      Math.round(
+        (Number(usage.data?.remainingAu ?? 0) /
+          Math.max(
+            1,
+            Number(usage.data?.referenceAu ?? 0) ||
+              Number(usage.data?.remainingAu ?? 0) ||
+              1
+          )) *
+          100
+      )
+    )
+  )
+
+  const updateTier = useMutation({
+    mutationFn: (alias: string) =>
+      aiApi.updateSession(uuid, sessionId, { modelAlias: alias }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({
+        queryKey: ["server", uuid, "ai", "sessions"],
+      }),
+    onError: (cause) =>
+      setError(cause instanceof Error ? cause.message : t("error.generic")),
+  })
+
+  const sendEscalation = useMutation({
+    mutationFn: async (reason: string) => {
+      const short = reason.slice(0, 60)
+      const recent = list
+        .filter((m) => m.role && typeof m.text === "string" && m.text.trim())
+        .slice(-12)
+        .map((m) => ({
+          role: m.role,
+          text: String(m.text ?? "").slice(0, 500),
+        }))
+      const body = [
+        t("server.ai.escalate.bodyIntro"),
+        "",
+        t("server.ai.escalate.bodyRequestLabel"),
+        reason,
+      ]
+        .join("\n")
+        .slice(0, 5000)
+      const payload = {
+        subject: (
+          t("server.ai.escalate.subject", { hint: short }) ||
+          t("server.ai.escalate.subjectFallback")
+        ).slice(0, 200),
+        category: "technical",
+        body,
+        serverId: uuid || null,
+        source: "ai_assistant",
+        metadata: {
+          sessionId: currentSession?.id ?? "",
+          sessionTitle: currentSession?.title ?? "",
+          modelAlias: currentSession?.modelAlias ?? "",
+          serverUuid: uuid || undefined,
+          userRequest: reason.slice(0, 2000),
+          recentMessages: recent,
+        },
+      }
+      return supportApi.create(payload as Parameters<typeof supportApi.create>[0])
+    },
+    onSuccess: (ticket) => {
+      setEscalateOpen(false)
+      setEscalateText("")
+      toast.add({
+        title: t("server.ai.escalate.success", {
+          number: ticket?.number ?? ticket?.id ?? "",
+        }),
+        type: "success",
+      })
+      void navigate({ to: "/support" })
+    },
+    onError: (cause) =>
+      toast.add({
+        title:
+          cause instanceof Error ? cause.message : t("server.ai.escalate.failed"),
+        type: "error",
+      }),
+  })
+
+  const escalation = useQuery({
+    queryKey: ["server", uuid, "ai", "escalation", sessionId],
+    queryFn: () => aiApi.escalations(uuid, sessionId),
+    enabled: Boolean(uuid && sessionId),
+    refetchInterval: sessionId ? 5000 : false,
+    select: (data): AIEscalation | null => {
+      const item = Array.isArray(data) ? data[0] : data
+      if (!item || item.status !== "pending" || !item.id) return null
+      return {
+        id: String(item.id),
+        status: String(item.status),
+        reason: String(item.reason ?? ""),
+        tried: String(item.tried ?? ""),
+        ticketNumber: String(item.ticketNumber ?? ""),
+        createdAt: String(item.createdAt ?? ""),
+      }
+    },
+  })
+  const pendingEscalation = escalation.data ?? null
+
+  const confirmEscalation = useMutation({
+    mutationFn: (reason: string) =>
+      aiApi.confirmEscalation(uuid, sessionId, pendingEscalation!.id, { reason }),
+    onSuccess: (result) => {
+      setEscalationReason("")
+      void escalation.refetch()
+      toast.add({
+        title: t("server.ai.escalate.confirmCard.confirmedToast", {
+          number: result?.ticketNumber ?? "",
+        }),
+        type: "success",
+      })
+      void navigate({ to: "/support" })
+    },
+    onError: (cause) =>
+      toast.add({
+        title:
+          cause instanceof Error
+            ? cause.message
+            : t("server.ai.escalate.confirmCard.confirmFailed"),
+        type: "error",
+      }),
+  })
+
+  const dismissEscalation = useMutation({
+    mutationFn: () =>
+      aiApi.dismissEscalation(uuid, sessionId, pendingEscalation!.id),
+    onSuccess: () => {
+      setEscalationReason("")
+      void escalation.refetch()
+      toast.add({
+        title: t("server.ai.escalate.confirmCard.dismissedToast"),
+        type: "success",
+      })
+    },
+    onError: (cause) =>
+      toast.add({
+        title:
+          cause instanceof Error
+            ? cause.message
+            : t("server.ai.escalate.confirmCard.dismissFailed"),
+        type: "error",
+      }),
+  })
+
+  const topupPacks = useQuery({
+    queryKey: ["ai", "topup-packs"],
+    queryFn: () => aiApi.topupPacks(),
+    enabled: topupOpen,
+    staleTime: 60_000,
+  })
+
+  const purchaseTopup = useMutation({
+    mutationFn: (packId: string) => aiApi.purchaseTopup(packId),
+    onSuccess: (_result, packId) => {
+      const pack = topupPacks.data?.packs?.find((item) => item.id === packId)
+      setTopupOpen(false)
+      setTopupPackId("")
+      void usage.refetch()
+      toast.add({
+        title: t("server.ai.topup.success", {
+          tokens: formatAu(Number(pack?.tokens ?? 0)),
+        }),
+        type: "success",
+      })
+    },
+    onError: (cause) =>
+      toast.add({
+        title:
+          cause instanceof Error ? cause.message : t("server.ai.topup.failed"),
+        type: "error",
+      }),
   })
 
   const agentMessages = useQuery({
@@ -237,8 +556,18 @@ export function ServerAiPage() {
     const last = list[list.length - 1]
     if (last?.role === "assistant") {
       setAwaitingReply(false)
+      stream.reset()
     }
   }, [awaitingReply, list])
+
+  useEffect(
+    () => () => {
+      if (recordTimerRef.current !== null) {
+        window.clearInterval(recordTimerRef.current)
+      }
+    },
+    []
+  )
 
   const create = useMutation({
     mutationFn: () => aiApi.createSession(uuid),
@@ -260,6 +589,7 @@ export function ServerAiPage() {
 
   const send = useMutation({
     mutationFn: async (content: string) => {
+      const images = pendingImages
       const persist = aiApi
         .sendMessage(uuid, sessionId, content, list.length + 1)
         .catch(() => undefined)
@@ -267,11 +597,17 @@ export function ServerAiPage() {
       await aiApi.prompt(uuid, sessionId, aiToken, {
         text: content,
         model: rows.find((session) => session.id === sessionId)?.modelAlias,
+        images: images.map((image) => ({
+          mediaType: image.mediaType,
+          data: image.data,
+        })),
       })
       await persist
     },
     onSuccess: () => {
       setInput("")
+      setPendingImages([])
+      setPendingFiles([])
       setError(null)
       void messages.refetch()
       void agentMessages.refetch()
@@ -300,11 +636,79 @@ export function ServerAiPage() {
       setError(cause instanceof Error ? cause.message : t("error.generic")),
   })
 
+  const updateSessionMeta = useMutation({
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id: string
+      body: { title?: string; archived?: boolean }
+    }) => aiApi.updateSession(uuid, id, body),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: ["server", uuid, "ai", "sessions"],
+      })
+      if (variables.body.title !== undefined) {
+        setRenameTarget(null)
+        toast.add({ title: t("server.ai.sessionMenu.renamed"), type: "success" })
+      } else if (variables.body.archived !== undefined) {
+        toast.add({
+          title: t(
+            variables.body.archived
+              ? "server.ai.sessionMenu.archived"
+              : "server.ai.sessionMenu.unarchived"
+          ),
+          type: "success",
+        })
+      }
+    },
+    onError: (cause) =>
+      toast.add({
+        title:
+          cause instanceof Error
+            ? cause.message
+            : t("server.ai.sessionMenu.updateFailed"),
+        type: "error",
+      }),
+  })
+
+  const copySessionId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id)
+      toast.add({ title: t("server.ai.sessionMenu.copied"), type: "success" })
+    } catch {
+      toast.add({ title: t("server.ai.sessionMenu.copyFailed"), type: "error" })
+    }
+  }
+
+  const deleteSessionById = useMutation({
+    mutationFn: (id: string) => aiApi.deleteSession(uuid, id),
+    onSuccess: (_data, id) => {
+      setDeleteTarget(null)
+      if (id === sessionId) setSessionId("")
+      void queryClient.invalidateQueries({
+        queryKey: ["server", uuid, "ai", "sessions"],
+      })
+      toast.add({ title: t("server.ai.sessionMenu.deleted"), type: "success" })
+    },
+    onError: (cause) =>
+      toast.add({
+        title:
+          cause instanceof Error
+            ? cause.message
+            : t("server.ai.sessionMenu.deleteFailed"),
+        type: "error",
+      }),
+  })
+
   const rollbackSession = useMutation({
-    mutationFn: () =>
-      aiApi.rollbackSession(uuid, sessionId, t("server.ai.rollbackReason")),
+    mutationFn: (reason: string) =>
+      aiApi.rollbackSession(uuid, sessionId, reason),
     onSuccess: () => {
       setError(null)
+      setRollbackOpen(false)
+      setRollbackReason("")
+      setRollbackNameConfirm("")
       void messages.refetch()
       void queryClient.invalidateQueries({
         queryKey: ["server", uuid, "ai", "sessions"],
@@ -314,18 +718,256 @@ export function ServerAiPage() {
       setError(cause instanceof Error ? cause.message : t("error.generic")),
   })
 
+  const rollbackStartedAt = currentSession?.createdAt
+    ? new Date(currentSession.createdAt).getTime()
+    : 0
+  const rollbackIsOld =
+    rollbackStartedAt > 0 &&
+    Date.now() - rollbackStartedAt > ROLLBACK_OLD_HOURS * 3_600_000
+  const serverName = server.data?.name?.trim() ?? ""
+  const rollbackReasonTooLong =
+    [...rollbackReason].length > ROLLBACK_REASON_MAX
+  const rollbackNameMatched =
+    !rollbackIsOld || rollbackNameConfirm.trim() === serverName
+  const rollbackDisabled =
+    rollbackReasonTooLong || !rollbackNameMatched || rollbackSession.isPending
+
   function submit() {
     const content = input.trim()
-    if (!content || !sessionId || send.isPending) {
+    const hasUploading = pendingFiles.some((file) => file.status === "uploading")
+    const hasFailed = pendingFiles.some((file) => file.status === "error")
+    if (hasUploading || hasFailed) {
+      toast.add({
+        title: t(
+          hasUploading
+            ? "server.ai.composer.transcribing"
+            : "server.ai.composer.attachmentFailed"
+        ),
+        type: "error",
+      })
       return
     }
-    setPendingPrompt(content)
+    const attachmentContext = pendingFiles.filter((file) => file.status === "done")
+    const contextHeader = attachmentContext.length
+      ? `[${t("server.ai.composer.attachHint")}]\n${attachmentContext
+          .map((file) => `- ${file.stagedPath}`)
+          .join("\n")}`
+      : ""
+    const payload = contextHeader
+      ? content
+        ? `${content}\n\n${contextHeader}`
+        : contextHeader
+      : content
+    const hasImages = pendingImages.length > 0
+    if ((!payload && !hasImages) || !sessionId || send.isPending) {
+      return
+    }
+    if (content && ESCALATE_PATTERN.test(content)) {
+      setInput("")
+      openEscalate(content)
+      return
+    }
+    stream.reset()
+    setPendingPrompt(payload)
     setAwaitingReply(true)
-    send.mutate(content)
+    send.mutate(payload)
+  }
+
+  const canAttachFiles = useMemo(() => {
+    const permissions = server.data?.permissions ?? []
+    if (permissions.includes("*")) return true
+    const has = (permission: string) => permissions.includes(permission)
+    return (
+      has("files.write") ||
+      has("files.delete") ||
+      has("files.access") ||
+      has("files.read") ||
+      has("files.create")
+    )
+  }, [server.data?.permissions])
+
+  function readImageAsBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        const result = String(reader.result || "")
+        resolve(result.includes(",") ? result.slice(result.indexOf(",") + 1) : result)
+      }
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(file)
+    })
+  }
+
+  async function addAttachments(files: FileList | File[]) {
+    const list = Array.from(files)
+    if (!list.length) return
+    const images = list.filter((file) => file.type.startsWith("image/"))
+    const others = list.filter((file) => !file.type.startsWith("image/"))
+
+    for (const image of images) {
+      try {
+        const data = await readImageAsBase64(image)
+        setPendingImages((current) => [
+          ...current,
+          { name: image.name, mediaType: image.type, data },
+        ])
+      } catch {
+        toast.add({
+          title: t("server.ai.composer.attachmentFailed"),
+          type: "error",
+        })
+      }
+    }
+
+    if (!others.length) return
+    if (!canAttachFiles) {
+      toast.add({
+        title: t("server.ai.composer.attachPermission"),
+        type: "error",
+      })
+      return
+    }
+    if (!sessionId) return
+
+    const dir = `/${".ai-uploads"}/${(sessionId || "default").replace(/[^a-zA-Z0-9._-]/g, "_").replace(/^\.+/, "") || "default"}`
+    for (const file of others) {
+      const id = `att-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+      const stagedPath = `${dir.replace(/^\//, "")}/${file.name}`
+      setPendingFiles((current) => [
+        ...current,
+        {
+          id,
+          name: file.name,
+          stagedPath,
+          size: file.size,
+          status: "uploading",
+          progress: 0,
+        },
+      ])
+      void filesApi
+        .upload(uuid, dir, file)
+        .then(() => {
+          setPendingFiles((current) =>
+            current.map((item) =>
+              item.id === id ? { ...item, status: "done", progress: 100 } : item
+            )
+          )
+        })
+        .catch(() => {
+          setPendingFiles((current) =>
+            current.map((item) =>
+              item.id === id ? { ...item, status: "error" } : item
+            )
+          )
+        })
+    }
+  }
+
+  function removePendingFile(id: string) {
+    setPendingFiles((current) => current.filter((file) => file.id !== id))
+  }
+
+  async function toggleRecording() {
+    if (recording) {
+      mediaRecorderRef.current?.stop()
+      return
+    }
+    if (!voiceSupported) {
+      toast.add({
+        title: t("server.ai.composer.voiceUnsupported"),
+        type: "error",
+      })
+      return
+    }
+    if (!voiceSecureContext) {
+      toast.add({
+        title: t("server.ai.composer.voiceInsecure"),
+        type: "error",
+      })
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      audioChunksRef.current = []
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data)
+      }
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop())
+        setRecording(false)
+        mediaRecorderRef.current = null
+        if (recordTimerRef.current !== null) {
+          window.clearInterval(recordTimerRef.current)
+          recordTimerRef.current = null
+        }
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        })
+        audioChunksRef.current = []
+        if (!blob.size) return
+        setTranscribing(true)
+        try {
+          const { text } = await aiApi.transcribeAudio(uuid, blob)
+          if (text?.trim()) {
+            setInput((current) =>
+              current.trimEnd() ? `${current.trimEnd()}\n${text.trim()}` : text.trim()
+            )
+          } else {
+            toast.add({
+              title: t("server.ai.composer.voiceNoSpeech"),
+              type: "error",
+            })
+          }
+        } catch {
+          toast.add({
+            title: t("server.ai.composer.voiceFailed"),
+            type: "error",
+          })
+        } finally {
+          setTranscribing(false)
+        }
+      }
+      mediaRecorderRef.current = recorder
+      recorder.start()
+      setRecordingSeconds(0)
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordingSeconds((value) => value + 1)
+      }, 1000)
+      setRecording(true)
+    } catch {
+      toast.add({
+        title: t("server.ai.composer.voiceFailed"),
+        type: "error",
+      })
+    }
+  }
+
+  function openEscalate(reason?: string) {
+    if (reason) {
+      setEscalateText(reason.slice(0, 2000))
+    } else {
+      const lastUser = [...list]
+        .reverse()
+        .find(
+          (message) =>
+            message.role === "user" &&
+            typeof message.text === "string" &&
+            message.text.trim()
+        )
+      setEscalateText(String(lastUser?.text ?? "").slice(0, 2000))
+    }
+    setEscalateOpen(true)
   }
 
   return (
-    <div className="flex h-[calc(100vh-10rem)] flex-col gap-4">
+    <div
+      className={cn(
+        "flex h-[calc(100vh-10rem)] flex-col gap-4",
+        fullscreen &&
+          "fixed inset-0 z-50 h-screen bg-background p-4"
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-xl font-semibold tracking-tight">
@@ -336,6 +978,31 @@ export function ServerAiPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {sessionId && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t("server.ai.escalate.button")}
+              onClick={() => openEscalate()}
+            >
+              <HeadsetIcon />
+              <span className="hidden sm:inline">
+                {t("server.ai.escalate.button")}
+              </span>
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label={t(
+              fullscreen
+                ? "server.ai.exitFullscreen"
+                : "server.ai.enterFullscreen"
+            )}
+            onClick={() => setFullscreen((value) => !value)}
+          >
+            {fullscreen ? <Minimize2Icon /> : <Maximize2Icon />}
+          </Button>
           <Button
             variant="outline"
             size="icon-sm"
@@ -386,8 +1053,28 @@ export function ServerAiPage() {
         </Alert>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-4">
-        <aside className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-lg border md:flex">
+      <Card className="[--card-spacing:0] flex min-h-0 flex-1 overflow-hidden">
+        <CardContent
+          className={cn(
+            "grid min-h-0 w-full flex-1 grid-cols-1 transition-[grid-template-columns] duration-200 ease-linear",
+            sidebarOpen
+              ? "md:grid-cols-[16rem_minmax(0,1fr)]"
+              : "md:grid-cols-[0rem_minmax(0,1fr)]"
+          )}
+        >
+        <aside
+          className={cn(
+            "hidden min-h-0 min-w-0 flex-col overflow-hidden md:flex",
+            sidebarOpen ? "border-r" : "border-r-0"
+          )}
+          aria-hidden={!sidebarOpen}
+        >
+          <div
+            className={cn(
+              "flex h-full w-64 flex-col transition-opacity duration-200 ease-linear",
+              sidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"
+            )}
+          >
           <div className="p-2">
             <Button
               variant="outline"
@@ -419,32 +1106,114 @@ export function ServerAiPage() {
                         ? formatDateTime(session.updatedAt)
                         : ""
                   return (
-                    <button
+                    <div
                       key={session.id}
-                      type="button"
                       className={cn(
-                        "flex w-full flex-col gap-0.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted",
+                        "group/session flex items-center rounded-lg transition-colors hover:bg-muted",
                         session.id === sessionId && "bg-muted"
                       )}
-                      onClick={() => setSessionId(session.id)}
                     >
-                      <span className="truncate font-medium">{label}</span>
-                      {secondary && (
-                        <span className="truncate text-xs text-muted-foreground">
-                          {secondary}
-                        </span>
-                      )}
-                    </button>
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-1 flex-col gap-0.5 px-2.5 py-2 text-left text-sm"
+                        onClick={() => setSessionId(session.id)}
+                      >
+                        <span className="truncate font-medium">{label}</span>
+                        {secondary && (
+                          <span className="truncate text-xs text-muted-foreground">
+                            {secondary}
+                          </span>
+                        )}
+                      </button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          aria-label={t("server.ai.sessionMenu.rename")}
+                          className="mr-1.5 shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-background/80 hover:text-foreground focus-visible:opacity-100 group-hover/session:opacity-100 data-[popup-open]:opacity-100"
+                        >
+                          <EllipsisIcon className="size-4" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" side="right">
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setRenameTarget({ id: session.id, title: label })
+                              setRenameValue(label)
+                            }}
+                          >
+                            <PencilIcon />
+                            {t("server.ai.sessionMenu.rename")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              updateSessionMeta.mutate({
+                                id: session.id,
+                                body: { archived: !session.archivedAt },
+                              })
+                            }
+                          >
+                            {session.archivedAt ? (
+                              <ArchiveRestoreIcon />
+                            ) : (
+                              <ArchiveIcon />
+                            )}
+                            {t(
+                              session.archivedAt
+                                ? "server.ai.sessionMenu.unarchive"
+                                : "server.ai.sessionMenu.archive"
+                            )}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => void copySessionId(session.id)}
+                          >
+                            <CopyIcon />
+                            {t("server.ai.sessionMenu.copyId")}
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onClick={() =>
+                              setDeleteTarget({ id: session.id, title: label })
+                            }
+                          >
+                            <Trash2Icon />
+                            {t("server.ai.sessionMenu.delete")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   )
                 })}
               </div>
             )}
           </div>
+          </div>
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2">
-            <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="hidden shrink-0 md:inline-flex"
+                aria-label={t(
+                  sidebarOpen
+                    ? "server.ai.hideSessions"
+                    : "server.ai.showSessions"
+                )}
+                title={t(
+                  sidebarOpen
+                    ? "server.ai.hideSessions"
+                    : "server.ai.showSessions"
+                )}
+                onClick={() => setSidebarOpen((value) => !value)}
+              >
+                {sidebarOpen ? (
+                  <PanelLeftCloseIcon />
+                ) : (
+                  <PanelLeftOpenIcon />
+                )}
+              </Button>
+              <div className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-medium">
                 {currentSession ? currentLabel : t("server.ai.title")}
               </span>
@@ -454,17 +1223,21 @@ export function ServerAiPage() {
                     {currentSession.summary}
                   </span>
                 )}
+              </div>
             </div>
             {sessionId && (
               <div className="flex shrink-0 items-center gap-1.5">
                 <Button
                   variant="outline"
                   size="sm"
+                  title={t("server.ai.undo.headerHint")}
                   disabled={rollbackSession.isPending}
                   onClick={() => setRollbackOpen(true)}
                 >
                   <Undo2Icon />
-                  {t("server.ai.rollback")}
+                  <span className="hidden sm:inline">
+                    {t("server.ai.undo.headerButton")}
+                  </span>
                 </Button>
                 <Button
                   variant="ghost"
@@ -478,7 +1251,105 @@ export function ServerAiPage() {
             )}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
+          {usage.data && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-3">
+                {tierItems.length > 0 && (
+                  <Popover open={tierOpen} onOpenChange={setTierOpen}>
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="shrink-0 gap-1.5 px-2.5"
+                          aria-label={t("server.ai.modelLabel")}
+                        >
+                          {tierItems.find(
+                            (item) => item.value === selectedTierAlias
+                          )?.label ?? t("server.ai.modelLabel")}
+                          <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+                        </Button>
+                      }
+                    />
+                    <PopoverContent align="start" className="w-80 gap-0.5 p-1.5">
+                      {tierItems.map((item) => (
+                        <button
+                          key={item.value}
+                          type="button"
+                          className="flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-accent"
+                          onClick={() => {
+                            setTierOpen(false)
+                            if (item.value !== selectedTierAlias) {
+                              updateTier.mutate(item.value)
+                            }
+                          }}
+                        >
+                          <span className="flex w-full items-center justify-between font-medium">
+                            {item.label}
+                            {item.value === selectedTierAlias && (
+                              <CheckIcon className="size-4" />
+                            )}
+                          </span>
+                          {item.description && (
+                            <span className="text-xs whitespace-nowrap text-muted-foreground">
+                              {item.description}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </PopoverContent>
+                  </Popover>
+                )}
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <Progress value={quotaPercent} />
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                    <span className="font-medium tabular-nums">
+                      {t("server.ai.quota.percent", { percent: quotaPercent })}
+                    </span>
+                    <span className="tabular-nums">
+                      {t("server.ai.quota.remaining", {
+                        remaining: formatAu(Number(usage.data.remainingAu ?? 0)),
+                      })}
+                    </span>
+                    {(Number(usage.data.monthlyRemainingAu ?? 0) > 0 ||
+                      Number(usage.data.permanentAu ?? 0) > 0) && (
+                      <span className="tabular-nums">
+                        {t("server.ai.quota.monthlyRemaining", {
+                          remaining: formatAu(
+                            Number(usage.data.monthlyRemainingAu ?? 0)
+                          ),
+                        })}
+                        {" · "}
+                        {t("server.ai.quota.permanent", {
+                          remaining: formatAu(
+                            Number(usage.data.permanentAu ?? 0)
+                          ),
+                        })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => setTopupOpen(true)}
+                >
+                  {t("server.ai.quota.buyMore")}
+                </Button>
+              </div>
+              {(usage.data.remainingAu ?? 0) > 0 &&
+                (usage.data.remainingAu ?? 0) <= 6 && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    {(usage.data.remainingAu ?? 0) <= 2
+                      ? t("server.ai.lowBalance.critical")
+                      : t("server.ai.lowBalance.low")}
+                  </p>
+                )}
+            </div>
+          )}
+
+          <div className="min-h-0 flex-1 overflow-hidden">
             {sessions.isLoading || (sessionId && messages.isLoading) ? (
               <div className="flex h-full items-center justify-center p-4">
                 <LoadingState />
@@ -499,19 +1370,19 @@ export function ServerAiPage() {
                 />
               </div>
             ) : list.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-                <span className="flex size-12 items-center justify-center rounded-full bg-muted">
-                  <BotIcon className="size-5 text-muted-foreground" />
-                </span>
-                <p className="text-sm text-muted-foreground">
-                  {t("server.ai.emptyMessages")}
-                </p>
-              </div>
+              <Empty className="h-full border-0">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <BotIcon />
+                  </EmptyMedia>
+                  <EmptyTitle>{t("server.ai.emptyMessages")}</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
             ) : (
               <MessageScrollerProvider autoScroll defaultScrollPosition="end">
                 <MessageScroller>
                   <MessageScrollerViewport>
-                    <MessageScrollerContent className="p-4">
+                    <MessageScrollerContent className="py-4">
                       {list.map((message, index) => {
                         const isUser = message.role === "user"
                         const text = messageText(message)
@@ -565,7 +1436,39 @@ export function ServerAiPage() {
                           </MessageScrollerItem>
                         )
                       })}
-                      {awaitingReply && (
+                      {(stream.text || stream.isStreaming) && (
+                        <MessageScrollerItem messageId="streaming-reply">
+                          <Message align="start">
+                            <MessageAvatar>
+                              <BotIcon className="size-4" />
+                            </MessageAvatar>
+                            <MessageContent>
+                              <Bubble align="start" variant="ghost">
+                                <BubbleContent>
+                                  <div className="text-sm leading-6">
+                                    <ReactMarkdown
+                                      remarkPlugins={[remarkGfm]}
+                                      components={{
+                                        p: ({ children }) => (
+                                          <span>{children}</span>
+                                        ),
+                                      }}
+                                    >
+                                      {stream.text}
+                                    </ReactMarkdown>
+                                    {stream.isStreaming && (
+                                      <span className="ml-0.5 inline-block animate-caret-blink">
+                                        ▋
+                                      </span>
+                                    )}
+                                  </div>
+                                </BubbleContent>
+                              </Bubble>
+                            </MessageContent>
+                          </Message>
+                        </MessageScrollerItem>
+                      )}
+                      {awaitingReply && !stream.text && !stream.isStreaming && (
                         <MessageScrollerItem messageId="awaiting-reply">
                           <Message align="start">
                             <MessageAvatar>
@@ -574,10 +1477,76 @@ export function ServerAiPage() {
                             <MessageContent>
                               <Bubble align="start" variant="muted">
                                 <BubbleContent className="flex items-center gap-2 text-muted-foreground">
-                                  <Spinner />
-                                  {t("server.ai.thinking")}
+                                  <span className="shimmer">
+                                    {t("server.ai.thinking")}
+                                  </span>
                                 </BubbleContent>
                               </Bubble>
+                            </MessageContent>
+                          </Message>
+                        </MessageScrollerItem>
+                      )}
+                      {pendingEscalation && (
+                        <MessageScrollerItem messageId="escalation-confirm">
+                          <Message align="start">
+                            <MessageAvatar>
+                              <HeadsetIcon className="size-4" />
+                            </MessageAvatar>
+                            <MessageContent className="min-w-0 max-w-full">
+                              <div className="flex flex-col gap-2 rounded-lg border px-3 py-2.5">
+                                <p className="text-sm font-medium">
+                                  {t("server.ai.escalate.confirmCard.title")}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {t("server.ai.escalate.confirmCard.hint")}
+                                </p>
+                                {pendingEscalation.reason && (
+                                  <p className="rounded-md bg-muted px-2 py-1.5 text-xs">
+                                    {pendingEscalation.reason}
+                                  </p>
+                                )}
+                                <label className="text-xs font-medium">
+                                  {t("server.ai.escalate.confirmCard.reasonLabel")}
+                                </label>
+                                <Textarea
+                                  value={escalationReason}
+                                  rows={3}
+                                  maxLength={2000}
+                                  placeholder={t(
+                                    "server.ai.escalate.requestPlaceholder"
+                                  )}
+                                  onChange={(event) =>
+                                    setEscalationReason(event.target.value)
+                                  }
+                                />
+                                <div className="flex flex-wrap gap-2">
+                                  <Button
+                                    size="sm"
+                                    disabled={
+                                      [...escalationReason.trim()].length <
+                                        ESCALATION_CONFIRM_MIN_CHARS ||
+                                      confirmEscalation.isPending
+                                    }
+                                    onClick={() =>
+                                      confirmEscalation.mutate(
+                                        escalationReason.trim()
+                                      )
+                                    }
+                                  >
+                                    {confirmEscalation.isPending && <Spinner />}
+                                    {t("server.ai.escalate.confirmCard.confirm")}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={dismissEscalation.isPending}
+                                    onClick={() => dismissEscalation.mutate()}
+                                  >
+                                    {dismissEscalation.isPending && <Spinner />}
+                                    {t("server.ai.escalate.confirmCard.cancel")}
+                                  </Button>
+                                </div>
+                              </div>
                             </MessageContent>
                           </Message>
                         </MessageScrollerItem>
@@ -591,13 +1560,62 @@ export function ServerAiPage() {
           </div>
 
           <form
-            className="flex flex-col gap-1.5"
+            className="flex flex-col"
             onSubmit={(event) => {
               event.preventDefault()
               submit()
             }}
           >
             <InputGroup>
+              {(pendingImages.length > 0 || pendingFiles.length > 0) && (
+                <InputGroupAddon
+                  align="block-start"
+                  className="flex-wrap gap-1.5 border-b px-2.5 py-2"
+                >
+                  {pendingImages.map((image, index) => (
+                    <span
+                      key={`image-${index}-${image.name}`}
+                      className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs"
+                    >
+                      <ImageIcon className="size-3.5" />
+                      <span className="max-w-32 truncate">{image.name}</span>
+                      <button
+                        type="button"
+                        aria-label={t("server.ai.composer.attach")}
+                        onClick={() =>
+                          setPendingImages((current) =>
+                            current.filter((_, i) => i !== index)
+                          )
+                        }
+                      >
+                        <XIcon className="size-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                  {pendingFiles.map((file) => (
+                    <span
+                      key={file.id}
+                      className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs"
+                    >
+                      <FileIcon className="size-3.5" />
+                      <span className="max-w-32 truncate">{file.name}</span>
+                      {file.status === "uploading" && (
+                        <Spinner className="size-3" />
+                      )}
+                      {file.status === "error" && (
+                        <span className="text-destructive">!</span>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={t("server.ai.composer.attach")}
+                        onClick={() => removePendingFile(file.id)}
+                      >
+                        <XIcon className="size-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                </InputGroupAddon>
+              )}
               <InputGroupTextarea
                 value={input}
                 rows={1}
@@ -616,24 +1634,155 @@ export function ServerAiPage() {
                 }}
               />
               <InputGroupAddon align="block-end" className="pb-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={(event) => {
+                    if (event.target.files) void addAttachments(event.target.files)
+                    event.target.value = ""
+                  }}
+                />
+                <InputGroupButton
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={t("server.ai.composer.attach")}
+                  title={t("server.ai.composer.attach")}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <PaperclipIcon />
+                </InputGroupButton>
+                <InputGroupButton
+                  type="button"
+                  size={recording ? "sm" : "icon-sm"}
+                  variant={recording ? "destructive" : "ghost"}
+                  aria-label={t(
+                    recording
+                      ? "server.ai.composer.recording"
+                      : "server.ai.composer.record"
+                  )}
+                  title={t(
+                    recording
+                      ? "server.ai.composer.recording"
+                      : "server.ai.composer.record"
+                  )}
+                  disabled={transcribing || !voiceSupported || !voiceSecureContext}
+                  onClick={() => void toggleRecording()}
+                >
+                  {transcribing ? (
+                    <Spinner className="size-4" />
+                  ) : recording ? (
+                    <>
+                      <SquareIcon />
+                      <span className="tabular-nums">{recordingSeconds}s</span>
+                    </>
+                  ) : (
+                    <MicIcon />
+                  )}
+                </InputGroupButton>
                 <InputGroupButton
                   type="submit"
                   size="icon-sm"
                   variant="default"
                   className="ml-auto rounded-full"
                   aria-label={t("server.ai.send")}
-                  disabled={!input.trim() || !sessionId || send.isPending}
+                  disabled={
+                    (!input.trim() &&
+                      pendingImages.length === 0 &&
+                      pendingFiles.length === 0) ||
+                    !sessionId ||
+                    send.isPending
+                  }
                 >
                   {send.isPending ? <Spinner /> : <ArrowUpIcon />}
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
-            <p className="text-xs text-muted-foreground">
-              {t("server.ai.inputHint")}
-            </p>
           </form>
         </div>
-      </div>
+        </CardContent>
+      </Card>
+
+      <Dialog
+        open={renameTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenameTarget(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("server.ai.sessionMenu.renameTitle")}</DialogTitle>
+          </DialogHeader>
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!renameTarget || !renameValue.trim()) return
+              updateSessionMeta.mutate({
+                id: renameTarget.id,
+                body: { title: renameValue.trim() },
+              })
+            }}
+          >
+            <Input
+              value={renameValue}
+              maxLength={255}
+              placeholder={t("server.ai.sessionMenu.renamePlaceholder")}
+              onChange={(event) => setRenameValue(event.target.value)}
+              autoFocus
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRenameTarget(null)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                disabled={!renameValue.trim() || updateSessionMeta.isPending}
+              >
+                {updateSessionMeta.isPending && <Spinner />}
+                {t("common.save")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("server.ai.sessionMenu.deleteTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("server.ai.sessionMenu.deleteHint")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleteSessionById.isPending}
+              onClick={() => {
+                if (deleteTarget) deleteSessionById.mutate(deleteTarget.id)
+              }}
+            >
+              {deleteSessionById.isPending && <Spinner />}
+              {t("server.ai.sessionMenu.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={removingSession} onOpenChange={setRemovingSession}>
         <DialogContent>
@@ -660,28 +1809,212 @@ export function ServerAiPage() {
       </Dialog>
 
       <Dialog open={rollbackOpen} onOpenChange={setRollbackOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{t("server.ai.rollbackTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("server.ai.rollbackDescription")}
-            </DialogDescription>
+            <DialogTitle>{t("server.ai.rollbackModal.title")}</DialogTitle>
           </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <Alert variant="destructive">
+              <AlertDescription>{t("server.ai.rollbackModal.warning")}</AlertDescription>
+            </Alert>
+            <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-md border p-3 text-sm">
+              <span className="text-muted-foreground">{t("server.ai.rollbackModal.aiSession")}</span>
+              <span className="truncate font-mono text-xs">{sessionId}</span>
+              <span className="text-muted-foreground">{t("server.ai.rollbackModal.status")}</span>
+              <span>
+                {currentSession?.status
+                  ? t(
+                      `server.ai.sessionStatus.${currentSession.status}` as never,
+                      { defaultValue: "" }
+                    ) || currentSession.status
+                  : "—"}
+              </span>
+              <span className="text-muted-foreground">{t("server.ai.rollbackModal.started")}</span>
+              <span>{rollbackStartedAt ? formatDateTime(currentSession?.createdAt) : "—"}</span>
+            </div>
+            {rollbackIsOld && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {t("server.ai.rollbackModal.oldSessionWarning", { hours: ROLLBACK_OLD_HOURS })}
+                </AlertDescription>
+              </Alert>
+            )}
+            {rollbackIsOld && serverName && (
+              <Textarea
+                value={rollbackNameConfirm}
+                rows={2}
+                placeholder={t("server.ai.rollbackModal.nameConfirmPlaceholder", { name: serverName })}
+                onChange={(event) => setRollbackNameConfirm(event.target.value)}
+              />
+            )}
+            <div className="flex flex-col gap-1.5">
+              <Textarea
+                value={rollbackReason}
+                rows={3}
+                maxLength={ROLLBACK_REASON_MAX}
+                placeholder={t("server.ai.rollbackModal.reasonPlaceholder")}
+                onChange={(event) => setRollbackReason(event.target.value)}
+              />
+              {rollbackReasonTooLong && (
+                <p className="text-xs text-destructive">{t("server.ai.rollbackModal.reasonTooLong")}</p>
+              )}
+            </div>
+          </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRollbackOpen(false)}>
-              {t("common.cancel")}
+            <Button variant="outline" onClick={() => { setRollbackOpen(false); setRollbackReason(""); setRollbackNameConfirm("") }}>
+              {t("server.ai.rollbackModal.cancel")}
             </Button>
             <Button
               variant="destructive"
-              disabled={rollbackSession.isPending}
-              onClick={() => {
-                rollbackSession.mutate(undefined, {
-                  onSuccess: () => setRollbackOpen(false),
-                })
-              }}
+              disabled={rollbackDisabled}
+              onClick={() => rollbackSession.mutate(rollbackReason.trim() || t("server.ai.rollbackReason"))}
             >
               {rollbackSession.isPending && <Spinner />}
-              {t("server.ai.rollback")}
+              {t("server.ai.rollbackModal.rollbackSession")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={escalateOpen} onOpenChange={setEscalateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("server.ai.escalate.title")}</DialogTitle>
+            <DialogDescription>
+              {t("server.ai.escalate.hint")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            <Textarea
+              value={escalateText}
+              rows={5}
+              placeholder={t("server.ai.escalate.requestPlaceholder")}
+              onChange={(event) => setEscalateText(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("server.ai.escalate.minHint", { min: ESCALATE_MIN_CHARS })}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("server.ai.escalate.requestLabel")}
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEscalateOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              disabled={
+                escalateText.trim().length < ESCALATE_MIN_CHARS ||
+                sendEscalation.isPending
+              }
+              onClick={() => sendEscalation.mutate(escalateText.trim())}
+            >
+              {sendEscalation.isPending && <Spinner />}
+              {t("server.ai.escalate.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={topupOpen} onOpenChange={setTopupOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("server.ai.topup.title")}</DialogTitle>
+            <DialogDescription>
+              {t("server.ai.topup.subtitle")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            {topupPacks.isLoading && (
+              <div className="flex justify-center p-4">
+                <Spinner />
+              </div>
+            )}
+            {topupPacks.isError && (
+              <p className="text-sm text-destructive">
+                {t("server.ai.topup.failed")}
+              </p>
+            )}
+            {topupPacks.isSuccess &&
+              (topupPacks.data?.packs?.length ?? 0) === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {t("server.ai.topup.empty")}
+                </p>
+              )}
+            {topupPacks.data?.packs?.map((pack) => (
+              <div
+                key={pack.id}
+                className="flex items-center justify-between gap-3 rounded-lg border p-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">
+                      {t("server.ai.topup.packTitle", {
+                        amount: formatAu(Number(pack.tokens ?? 0)),
+                      })}
+                    </span>
+                    {pack.firstPurchaseOnly && (
+                      <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-xs text-destructive">
+                        {t("server.ai.topup.trialTag")}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("server.ai.topup.tokens", {
+                      count: formatAu(Number(pack.tokens ?? 0)),
+                    })}
+                    {pack.firstPurchaseOnly &&
+                      ` · ${t("server.ai.topup.trialNote")}`}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="text-sm tabular-nums">
+                    {t("server.ai.topup.price", { price: pack.price ?? "" })}
+                  </span>
+                  <Button
+                    size="sm"
+                    disabled={purchaseTopup.isPending}
+                    onClick={() => setTopupPackId(pack.id)}
+                  >
+                    {t("server.ai.topup.buy")}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(topupPackId)} onOpenChange={(open) => { if (!open) setTopupPackId("") }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("server.ai.topup.confirmTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("server.ai.topup.confirmContent", {
+                tokens: formatAu(
+                  Number(
+                    topupPacks.data?.packs?.find(
+                      (item) => item.id === topupPackId
+                    )?.tokens ?? 0
+                  )
+                ),
+                price:
+                  topupPacks.data?.packs?.find(
+                    (item) => item.id === topupPackId
+                  )?.price ?? "",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTopupPackId("")}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              disabled={purchaseTopup.isPending}
+              onClick={() => void purchaseTopup.mutate(topupPackId)}
+            >
+              {purchaseTopup.isPending && <Spinner />}
+              {t("server.ai.topup.confirmPay")}
             </Button>
           </DialogFooter>
         </DialogContent>
