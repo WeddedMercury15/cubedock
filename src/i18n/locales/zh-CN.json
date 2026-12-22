@@ -508,11 +508,13 @@
     "announcementGoTo": "第 {index} 条公告",
     "status": {
       "running": "运行中",
+      "offline": "离线",
       "stopped": "已停止",
       "starting": "启动中",
       "stopping": "停止中",
       "suspended": "已暂停",
       "installing": "安装中",
+      "transferring": "迁移中",
       "error": "异常",
       "unknown": "未知"
     }

@@ -508,11 +508,13 @@
     "announcementGoTo": "Announcement {index}",
     "status": {
       "running": "Running",
+      "offline": "Offline",
       "stopped": "Stopped",
       "starting": "Starting",
       "stopping": "Stopping",
       "suspended": "Suspended",
       "installing": "Installing",
+      "transferring": "Transferring",
       "error": "Error",
       "unknown": "Unknown"
     }

@@ -4,11 +4,13 @@ import type { ServerStatus } from "@/lib/api/types"
 
 const knownStatuses = new Set([
   "running",
+  "offline",
   "stopped",
   "starting",
   "stopping",
   "suspended",
   "installing",
+  "transferring",
   "error",
 ])
 
@@ -17,9 +19,11 @@ const variants: Record<
   "default" | "secondary" | "destructive" | "outline"
 > = {
   running: "default",
+  offline: "outline",
   starting: "secondary",
   stopping: "secondary",
   installing: "secondary",
+  transferring: "secondary",
   stopped: "outline",
   suspended: "destructive",
   error: "destructive",
