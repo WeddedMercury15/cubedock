@@ -206,8 +206,6 @@ function agentMessagesToChat(messages: AIMessage[]) {
         createdAt: message.time ?? message.createdAt,
       })
     }
-    // Old AIView us(): one shared list across ALL messages, so a tool_result
-    // that arrives in a later message still resolves the earlier tool_use.
     for (const block of blocks) {
       if (block.type === "tool_use" && block.id) {
         items.push({
@@ -215,7 +213,13 @@ function agentMessagesToChat(messages: AIMessage[]) {
           role: "assistant",
           tool: {
             id: block.id,
-            name: block.name || "tool",
+            name: (() => {
+              for (const key of ["name", "toolName", "tool", "tool_name", "permission"] as const) {
+                const value = block[key]
+                if (typeof value === "string" && value.trim()) return value.trim()
+              }
+              return "tool"
+            })(),
             status: "running",
             message: "",
             input: block.input ?? null,
@@ -284,18 +288,19 @@ function toolInputSummary(input: unknown): string {
 }
 
 function toolGlyph(name: string) {
-  if (name === "shell_exec" || name.startsWith("console_")) {
+  const tool = String(name ?? "")
+  if (tool === "shell_exec" || tool.startsWith("console_")) {
     return <TerminalIcon />
   }
-  if (name.startsWith("web_")) return <GlobeIcon />
-  if (name.startsWith("server_")) return <ServerIcon />
-  if (name.startsWith("schedule_")) return <ClockIcon />
-  if (name.startsWith("plugin_")) return <PuzzleIcon />
-  if (name.startsWith("network_")) return <NetworkIcon />
-  if (name.startsWith("backup_")) return <ArchiveIcon />
-  if (name.startsWith("rollback_")) return <RotateCcwIcon />
-  if (name === "ask_user") return <MessageCircleQuestionIcon />
-  if (name.startsWith("file_") || name === "download_file") return <FileIcon />
+  if (tool.startsWith("web_")) return <GlobeIcon />
+  if (tool.startsWith("server_")) return <ServerIcon />
+  if (tool.startsWith("schedule_")) return <ClockIcon />
+  if (tool.startsWith("plugin_")) return <PuzzleIcon />
+  if (tool.startsWith("network_")) return <NetworkIcon />
+  if (tool.startsWith("backup_")) return <ArchiveIcon />
+  if (tool.startsWith("rollback_")) return <RotateCcwIcon />
+  if (tool === "ask_user") return <MessageCircleQuestionIcon />
+  if (tool.startsWith("file_") || tool === "download_file") return <FileIcon />
   return <WrenchIcon />
 }
 
@@ -316,8 +321,9 @@ function ToolCallCard({
   label: (key: string, fallback?: string) => string
 }) {
   const [open, setOpen] = useState(false)
-  const title = label(`server.ai.toolNames.${call.name}`, call.name)
-  const statusText = label(`server.ai.toolStatus.${call.status}`, call.status)
+  const safeName = typeof call.name === "string" ? call.name : "tool"
+  const title = label(`server.ai.toolNames.${safeName}`, safeName)
+  const statusText = label(`server.ai.toolStatus.${call.status}`, String(call.status))
   const summary = toolInputSummary(call.input) || call.message
   const hasDetail = Boolean(
     call.message || call.input != null || call.output || call.error
@@ -331,7 +337,7 @@ function ToolCallCard({
 
   const line = (
     <TraceLine status={traceStatus} className="w-full">
-      <TraceIcon>{toolGlyph(call.name)}</TraceIcon>
+      <TraceIcon>{toolGlyph(safeName)}</TraceIcon>
       <TraceTitle>{title}</TraceTitle>
       {summary && (
         <TraceDescription className="min-w-0 shrink truncate">

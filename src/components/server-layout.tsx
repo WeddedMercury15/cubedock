@@ -499,6 +499,7 @@ export function ServerLayout() {
             <Button
               variant="ghost"
               size="icon-sm"
+              nativeButton={false}
               aria-label={t("desktop.title")}
               render={<Link to="/servers/$uuid/desktop" params={{ uuid }} />}
             >

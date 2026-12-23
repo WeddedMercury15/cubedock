@@ -25,6 +25,10 @@ export type AIMessageBlock = {
   message?: string
   id?: string
   name?: string
+  toolName?: string
+  tool?: string
+  tool_name?: string
+  permission?: string
   input?: unknown
   toolUseId?: string
   isError?: boolean

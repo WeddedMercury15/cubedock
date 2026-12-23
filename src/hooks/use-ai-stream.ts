@@ -58,7 +58,6 @@ function aiSocketUrl(uuid: string, token: string, sessionId: string) {
   return url.toString()
 }
 
-// Old AIView unwraps `properties` / `data` envelopes before reading a part.
 function unwrapPart(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object") {
     return {}
@@ -79,7 +78,6 @@ function metadataOf(part: Record<string, unknown>): Record<string, unknown> {
     : {}
 }
 
-// Mirrors old AIView rs(): pull text out of the many delta shapes the agent emits.
 function deltaText(part: Record<string, unknown>): string {
   const direct =
     part.text ?? part.delta ?? part.content ?? part.message ?? part.output
@@ -113,7 +111,6 @@ function deltaText(part: Record<string, unknown>): string {
   return ""
 }
 
-// Old AIView Ls(): parse `question.asked` into a pending ask_user card.
 function parseQuestion(
   part: Record<string, unknown>,
   sessionId: string
@@ -151,7 +148,6 @@ function parseQuestion(
   }
 }
 
-// Old AIView Us(): parse `permission.asked` into a pending permission card.
 function parsePermission(
   part: Record<string, unknown>,
   sessionId: string
@@ -178,7 +174,6 @@ function parsePermission(
   }
 }
 
-// Old AIView B()/Ul(): parse tool.* events into a tool-call card.
 function parseTool(
   event: string,
   part: Record<string, unknown>
@@ -198,7 +193,7 @@ function parseTool(
   return {
     id: String(id),
     name: String(
-      pick(part, "toolName", "tool", "name", "permission") ?? "tool"
+      pick(part, "toolName", "tool", "name", "tool_name", "permission") ?? "tool"
     ),
     status,
     message: String(pick(part, "message", "status", "summary") ?? status),
@@ -232,8 +227,6 @@ export function useAiStream({ uuid, sessionId, token }: AiStreamOptions) {
   const frameRef = useRef<number | null>(null)
   const socketRef = useRef<WebSocket | null>(null)
 
-  // Old AIView answers questions/permissions over the same WS with a
-  // `permission.reply` event carrying the requestId and the chosen reply.
   function answerPermission(
     requestId: string,
     reply: string,
@@ -379,9 +372,6 @@ export function useAiStream({ uuid, sessionId, token }: AiStreamOptions) {
         const status = part.status ?? part.state
         if (status === "idle") {
           setIsStreaming(false)
-          // Old AIView finishStreamingItems(): a finished session closes every
-          // still-open tool (notably ask_user), which never emits its own
-          // tool.success after the user answers. Without this it stays "running".
           setToolCalls((calls) =>
             calls.map((item) =>
               item.status === "pending" || item.status === "running"
