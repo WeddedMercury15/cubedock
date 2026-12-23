@@ -498,8 +498,6 @@
     "selectedCount": "{count} selected",
     "select": "Bulk actions",
     "doneSelect": "Done",
-    "markedSelected": "Selected",
-    "tapToSelect": "Tap the card to select",
     "selectAll": "Select all in list",
     "batchStart": "Start selected",
     "batchStop": "Stop selected",

@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   CheckCheckIcon,
   PlayIcon,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react"
 
 import { cn } from "cn"
+import { easeOutExpo } from "@/lib/motion"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { StatusBadge } from "@/components/status-badge"
@@ -67,6 +69,7 @@ export function ServersPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [selectMode, setSelectMode] = useState(false)
   const [batchAction, setBatchAction] = useState<PowerAction | null>(null)
+  const reduceMotion = useReducedMotion()
   const deferredSearch = useDeferredValue(search)
   const queryClient = useQueryClient()
 
@@ -206,49 +209,6 @@ export function ServersPage() {
         )}
       </div>
 
-      {selectMode && rows.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-          <Checkbox
-            checked={selected.size > 0 && selected.size === rows.length}
-            onCheckedChange={toggleAll}
-            aria-label={t("servers.selectAll")}
-          />
-          <span className="text-muted-foreground">
-            {selected.size > 0
-              ? t("servers.selectedCount", { count: selected.size })
-              : t("servers.selectAll")}
-          </span>
-          {selected.size > 0 && (
-            <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setBatchAction("start")}
-              >
-                <PlayIcon />
-                {t("servers.batchStart")}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setBatchAction("stop")}
-              >
-                <SquareIcon />
-                {t("servers.batchStop")}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setBatchAction("restart")}
-              >
-                <RotateCwIcon />
-                {t("servers.batchRestart")}
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-
       {query.isLoading ? (
         <LoadingState />
       ) : query.isError ? (
@@ -259,12 +219,101 @@ export function ServersPage() {
           onRetry={() => void query.refetch()}
         />
       ) : rows.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {rows.map((server) => (
+        <div className="relative flex flex-col gap-3">
+          <AnimatePresence initial={false} mode="popLayout">
+            {selectMode && rows.length > 0 && (
+              <motion.div
+                key="batch-toolbar"
+                layout={!reduceMotion}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { duration: 0.22, ease: easeOutExpo }
+                }
+                className="relative z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm"
+              >
+                <Checkbox
+                  checked={selected.size > 0 && selected.size === rows.length}
+                  onCheckedChange={toggleAll}
+                  aria-label={t("servers.selectAll")}
+                />
+                <span className="text-muted-foreground">
+                  {selected.size > 0
+                    ? t("servers.selectedCount", { count: selected.size })
+                    : t("servers.selectAll")}
+                </span>
+                <AnimatePresence initial={false} mode="wait">
+                  {selected.size > 0 && (
+                    <motion.div
+                      key="batch-actions"
+                      initial={
+                        reduceMotion ? { opacity: 0 } : { opacity: 0, x: 8 }
+                      }
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 8 }}
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { duration: 0.16, ease: easeOutExpo }
+                      }
+                      className="ml-auto flex flex-wrap items-center gap-1.5"
+                    >
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setBatchAction("start")}
+                      >
+                        <PlayIcon />
+                        {t("servers.batchStart")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setBatchAction("stop")}
+                      >
+                        <SquareIcon />
+                        {t("servers.batchStop")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setBatchAction("restart")}
+                      >
+                        <RotateCwIcon />
+                        {t("servers.batchRestart")}
+                      </Button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <motion.div
+            layout={!reduceMotion}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { duration: 0.22, ease: easeOutExpo }
+            }
+            className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+          >
+            {rows.map((server) => (
+              <motion.div
+                key={server.uuid}
+                layout={!reduceMotion}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { duration: 0.22, ease: easeOutExpo }
+                }
+              >
             <Card
-              key={server.uuid}
               className={cn(
-                "relative flex flex-col transition-colors",
+                "relative flex h-full flex-col transition-colors",
                 "hover:bg-accent/50 focus-within:ring-2 focus-within:ring-ring",
                 "cursor-pointer",
                 selected.has(server.uuid) && "ring-2 ring-ring"
@@ -275,16 +324,32 @@ export function ServersPage() {
             >
               <CardHeader>
                 <CardTitle className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2">
-                    {selectMode && (
+                  <span className="flex min-w-0 items-center">
+                    <motion.span
+                      aria-hidden={!selectMode}
+                      initial={false}
+                      animate={{
+                        width: selectMode ? 16 : 0,
+                        marginRight: selectMode ? 8 : 0,
+                        opacity: selectMode ? 1 : 0,
+                      }}
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { duration: 0.2, ease: easeOutExpo }
+                      }
+                      className="shrink-0 overflow-hidden"
+                      style={{ pointerEvents: selectMode ? "auto" : "none" }}
+                    >
                       <Checkbox
                         checked={selected.has(server.uuid)}
                         onCheckedChange={() => toggleSelected(server.uuid)}
                         aria-label={server.name}
+                        tabIndex={selectMode ? 0 : -1}
                         className="relative z-10"
                         onClick={(event) => event.stopPropagation()}
                       />
-                    )}
+                    </motion.span>
                     {selectMode ? (
                       <span className="truncate">{server.name}</span>
                     ) : (
@@ -320,17 +385,11 @@ export function ServersPage() {
                   {t("servers.expiresAt")} ·{" "}
                   {formatDate(server.subscriptionSummary?.expiresAt)}
                 </div>
-                {selectMode && (
-                  <div className="mt-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CheckCheckIcon className="size-4" />
-                    {selected.has(server.uuid)
-                      ? t("servers.markedSelected")
-                      : t("servers.tapToSelect")}
-                  </div>
-                )}
               </CardContent>
             </Card>
-          ))}
+              </motion.div>
+            ))}
+          </motion.div>
         </div>
       ) : (
         <EmptyState

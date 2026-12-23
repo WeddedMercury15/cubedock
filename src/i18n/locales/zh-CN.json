@@ -498,8 +498,6 @@
     "selectedCount": "已选 {count} 台",
     "select": "批量操作",
     "doneSelect": "完成",
-    "markedSelected": "已选中",
-    "tapToSelect": "点击卡片即可选择",
     "selectAll": "全选当前列表",
     "batchStart": "批量启动",
     "batchStop": "批量停止",
