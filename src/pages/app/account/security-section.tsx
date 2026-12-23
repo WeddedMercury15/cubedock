@@ -20,12 +20,14 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { toast } from "@/components/ui/toast"
 import { useI18n } from "@/i18n"
 import type { MessageKey } from "@/i18n"
 import { accountApi, type SocialAccount } from "@/lib/api/account"
 import { authApi } from "@/lib/api/auth"
 import type { User } from "@/lib/api/types"
 import { formatDate } from "@/lib/format"
+import { safeHttpsUrl } from "@/lib/safe-url"
 
 function passwordIssue(
   translate: (key: MessageKey) => string,
@@ -145,21 +147,25 @@ export function AccountSecuritySection({ user }: { user: User }) {
     queryKey: ["account", "social"],
     queryFn: accountApi.social,
     retry: false,
+    refetchOnMount: "always",
   })
   const [socialBusy, setSocialBusy] = useState("")
   const [unbinding, setUnbinding] = useState<SocialAccount | null>(null)
+  const [avatarErrors, setAvatarErrors] = useState<Record<string, boolean>>({})
 
   const unbindSocial = useMutation({
     mutationFn: (provider: string) => accountApi.unbindSocial(provider),
     onSuccess: () => {
       setUnbinding(null)
-      setNotice(t("account.socialUnbindSuccess"))
+      toast.add({ title: t("account.socialUnbindSuccess"), type: "success" })
       void queryClient.invalidateQueries({ queryKey: ["account", "social"] })
     },
     onError: (cause) =>
-      setNotice(
-        cause instanceof Error ? cause.message : t("account.socialUnbindFailed")
-      ),
+      toast.add({
+        title:
+          cause instanceof Error ? cause.message : t("account.socialUnbindFailed"),
+        type: "error",
+      }),
   })
 
   async function bindSocial(provider: SocialAccount) {
@@ -169,17 +175,19 @@ export function AccountSecuritySection({ user }: { user: User }) {
     setSocialBusy(provider.provider)
     try {
       const result = await authApi.oauthAuthorize(provider.provider, "bind")
-      const url = result.authorizeUrl || ""
-      if (!/^https?:\/\//i.test(url)) {
-        setNotice(t("account.socialBindFailed"))
+      const url = safeHttpsUrl(result.authorizeUrl)
+      if (!url) {
+        toast.add({ title: t("account.socialBindFailed"), type: "error" })
         setSocialBusy("")
         return
       }
       window.location.href = url
     } catch (cause) {
-      setNotice(
-        cause instanceof Error ? cause.message : t("account.socialBindFailed")
-      )
+      toast.add({
+        title:
+          cause instanceof Error ? cause.message : t("account.socialBindFailed"),
+        type: "error",
+      })
       setSocialBusy("")
     }
   }
@@ -364,7 +372,19 @@ export function AccountSecuritySection({ user }: { user: User }) {
                   className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
                 >
                   <div className="flex size-9 items-center justify-center rounded-full bg-muted">
-                    {account.provider === "qq" ? (
+                    {account.avatarUrl && !avatarErrors[account.provider] ? (
+                      <img
+                        src={account.avatarUrl}
+                        alt=""
+                        className="size-full rounded-full object-cover"
+                        onError={() =>
+                          setAvatarErrors((current) => ({
+                            ...current,
+                            [account.provider]: true,
+                          }))
+                        }
+                      />
+                    ) : account.provider === "qq" ? (
                       <SiQq className="size-4" />
                     ) : account.provider === "wechat" ? (
                       <SiWechat className="size-4" />
@@ -421,7 +441,7 @@ export function AccountSecuritySection({ user }: { user: User }) {
           <DialogHeader>
             <DialogTitle>
               {t("account.socialUnbindConfirmTitle", {
-                provider: unbinding?.displayName || unbinding?.provider || "",
+                provider: unbinding?.displayName || "",
               })}
             </DialogTitle>
             <DialogDescription>

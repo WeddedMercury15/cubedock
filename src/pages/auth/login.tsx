@@ -22,6 +22,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useI18n, type MessageKey } from "@/i18n"
 import { authApi, type OAuthProvider } from "@/lib/api/auth"
 import { ApiError } from "@/lib/api/client"
+import { safeHttpsUrl } from "@/lib/safe-url"
 import { useAuthStore } from "@/stores/auth"
 
 export function LoginPage() {
@@ -256,8 +257,8 @@ function OAuthProviderButtons({ redirectTarget }: { redirectTarget: string }) {
     setError("")
     try {
       const result = await authApi.oauthAuthorize(provider.provider, "login")
-      const url = result.authorizeUrl || ""
-      if (!/^https?:\/\//i.test(url)) {
+      const url = safeHttpsUrl(result.authorizeUrl)
+      if (!url) {
         setError(t("auth.oauthStartFailed"))
         setBusy("")
         return

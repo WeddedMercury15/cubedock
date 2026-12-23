@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Link, useParams, useSearch } from "@tanstack/react-router"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -6,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { toast } from "@/components/ui/toast"
 import { useI18n } from "@/i18n"
 import { authApi } from "@/lib/api/auth"
 import { useAuthStore } from "@/stores/auth"
@@ -13,6 +15,7 @@ import { useAuthStore } from "@/stores/auth"
 type View = "loading" | "error" | "bind" | "sms" | "processing"
 
 export function OAuthCallbackPage() {
+  const queryClient = useQueryClient()
   const { t } = useI18n()
   const params = useParams({ strict: false }) as { provider?: string }
   const search = useSearch({ strict: false }) as Record<string, unknown>
@@ -66,6 +69,8 @@ export function OAuthCallbackPage() {
           return
         }
         if (result.status === "bound") {
+          toast.add({ title: t("account.socialBindSuccess"), type: "success" })
+          void queryClient.invalidateQueries({ queryKey: ["account", "social"] })
           replaceTo("/account")
           return
         }

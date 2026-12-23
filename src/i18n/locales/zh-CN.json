@@ -865,6 +865,7 @@
     "socialUnbindConfirmText": "解绑后将不能再用它登录，可随时重新绑定。",
     "socialUnbindSuccess": "已解绑",
     "socialUnbindFailed": "解绑失败",
+    "socialBindSuccess": "绑定成功",
     "socialBindFailed": "发起绑定失败",
     "socialLoadFailed": "加载第三方账号失败",
     "socialProviderQq": "QQ",

@@ -139,6 +139,10 @@ function redirectToLogin() {
   window.location.assign(`/login?redirect=${redirect}`)
 }
 
+function isOAuthClientAuthPath(path: string) {
+  return /\/api\/client\/auth\/oauth\/[^/]+\/(authorize|complete)\/?$/.test(path)
+}
+
 async function refreshSession(): Promise<Session | null> {
   const session = readSession()
   if (!session?.refreshToken) {
@@ -209,7 +213,12 @@ export async function request<T>(
   const session = auth ? readSession() : null
   let response = await execute(path, options, session?.accessToken ?? null)
 
-  if (response.status === 401 && auth && !path.includes("/auth/refresh/")) {
+  if (
+    response.status === 401 &&
+    auth &&
+    !isOAuthClientAuthPath(path) &&
+    !path.includes("/auth/refresh/")
+  ) {
     const refreshed = await refreshSession()
     if (refreshed) {
       response = await execute(path, options, refreshed.accessToken)

@@ -865,6 +865,7 @@
     "socialUnbindConfirmText": "You will no longer be able to sign in with it. You can link it again anytime.",
     "socialUnbindSuccess": "Unlinked",
     "socialUnbindFailed": "Failed to unlink",
+    "socialBindSuccess": "Linked successfully",
     "socialBindFailed": "Failed to start linking",
     "socialLoadFailed": "Failed to load third-party accounts",
     "socialProviderQq": "QQ",

@@ -70,13 +70,12 @@ export const authApi = {
   oauthAuthorize: (provider: string, intent = "login") =>
     api.get<{ authorizeUrl?: string }>(
       `/api/client/auth/oauth/${encodeURIComponent(provider)}/authorize/`,
-      { auth: false, query: { intent } }
+      { query: { intent } }
     ),
   oauthComplete: (provider: string, code: string, state: string) =>
     api.post<OAuthCompleteResponse>(
       `/api/client/auth/oauth/${encodeURIComponent(provider)}/complete/`,
-      { code, state },
-      { auth: false }
+      { code, state }
     ),
   oauthBindLogin: (payload: OAuthBindPayload) =>
     api.post<AuthTokens>(
