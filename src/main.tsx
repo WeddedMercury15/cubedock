@@ -7,9 +7,12 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toast"
 import { I18nProvider } from "@/i18n"
 import { queryClient, router } from "@/router"
+import { applyAccent, getStoredAccent } from "@/lib/accent-theme"
 import "@/lib/monaco"
 
 import "./index.css"
+
+applyAccent(getStoredAccent())
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

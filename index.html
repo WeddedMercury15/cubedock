@@ -32,6 +32,10 @@
           (theme === "system" &&
             window.matchMedia("(prefers-color-scheme: dark)").matches)
         document.documentElement.classList.add(dark ? "dark" : "light")
+        var accent = localStorage.getItem("accent")
+        if (accent && accent !== "default") {
+          document.documentElement.dataset.accent = accent
+        }
       })()
     </script>
     <title>立方坞 — AI 游戏服务器托管</title>

@@ -1,3 +1,4 @@
+import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
   LanguagesIcon,
@@ -8,6 +9,7 @@ import {
   SunIcon,
   SunMoonIcon,
   UserIcon,
+  PaletteIcon,
 } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -28,6 +30,13 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useTheme } from "@/components/theme-provider"
 import { useI18n, type Language } from "@/i18n"
+import {
+  ACCENT_KEYS,
+  applyAccent,
+  getStoredAccent,
+  setAccent,
+  type AccentKey,
+} from "@/lib/accent-theme"
 import { useAuthStore } from "@/stores/auth"
 
 const languages: { value: Language; label: string }[] = [
@@ -38,6 +47,7 @@ const languages: { value: Language; label: string }[] = [
 export function UserMenu() {
   const { language, setLanguage, t } = useI18n()
   const { theme, setTheme } = useTheme()
+  const [accent, setAccentState] = React.useState<AccentKey>(getStoredAccent)
   const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
@@ -48,6 +58,26 @@ export function UserMenu() {
     { value: "dark", label: t("common.themeDark"), icon: MoonIcon },
     { value: "system", label: t("common.themeSystem"), icon: MonitorIcon },
   ] as const
+
+  const accents = [
+    { value: "default", label: t("common.accentDefault"), color: "oklch(0.205 0 0)" },
+    { value: "green", label: t("common.accentGreen"), color: "oklch(0.5 0.15 150)" },
+    { value: "blue", label: t("common.accentBlue"), color: "oklch(0.55 0.2 255)" },
+    { value: "violet", label: t("common.accentViolet"), color: "oklch(0.55 0.2 295)" },
+    { value: "orange", label: t("common.accentOrange"), color: "oklch(0.5 0.16 45)" },
+    { value: "rose", label: t("common.accentRose"), color: "oklch(0.5 0.18 15)" },
+  ] satisfies { value: AccentKey; label: string; color: string }[]
+
+  React.useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && event.key === "accent") {
+        setAccentState(getStoredAccent())
+        applyAccent(getStoredAccent())
+      }
+    }
+    window.addEventListener("storage", onStorage)
+    return () => window.removeEventListener("storage", onStorage)
+  }, [])
 
   return (
     <DropdownMenu>
@@ -115,6 +145,36 @@ export function UserMenu() {
                     value={option.value}
                   >
                     <option.icon />
+                    {option.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <PaletteIcon />
+              {t("common.accent")}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup
+                value={accent}
+                onValueChange={(value) => {
+                  if (!ACCENT_KEYS.includes(value as AccentKey)) return
+                  const next = value as AccentKey
+                  setAccentState(next)
+                  setAccent(next)
+                }}
+              >
+                {accents.map((option) => (
+                  <DropdownMenuRadioItem
+                    key={option.value}
+                    value={option.value}
+                  >
+                    <span
+                      className="size-3 shrink-0 rounded-full border border-black/10"
+                      style={{ backgroundColor: option.color }}
+                    />
                     {option.label}
                   </DropdownMenuRadioItem>
                 ))}
