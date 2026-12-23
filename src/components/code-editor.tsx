@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { EditorState, type Extension } from "@codemirror/state"
+import { Compartment, EditorState, type Extension } from "@codemirror/state"
 import {
   EditorView,
   keymap,
@@ -165,15 +165,24 @@ export function CodeEditor({
   onChange,
 }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+  const settingsRef = useRef({ settings, isDark })
+  settingsRef.current = { settings, isDark }
+  const configKey = JSON.stringify([settings ?? null, isDark])
+  const compartmentRef = useRef<{
+    settings: Compartment
+    theme: Compartment
+  } | null>(null)
 
   useEffect(() => {
     const parent = containerRef.current
     if (!parent) return
 
-    const s = settings
-    const tabSize = s?.tabSize ?? 4
+    const compartments = { settings: new Compartment(), theme: new Compartment() }
+    compartmentRef.current = compartments
+
     const extensions: Extension[] = [
       history(),
       drawSelection(),
@@ -181,10 +190,7 @@ export function CodeEditor({
       crosshairCursor(),
       highlightSpecialChars(),
       highlightActiveLine(),
-      syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle),
       languageFor(fileName),
-      EditorState.tabSize.of(tabSize),
-      indentUnit.of(" ".repeat(tabSize)),
       EditorView.contentAttributes.of({
         autocapitalize: "off",
         autocorrect: "off",
@@ -196,77 +202,122 @@ export function CodeEditor({
           onChangeRef.current?.(update.state.doc.toString())
         }
       }),
+      compartments.theme.of(themeExtensions(isDark)),
+      compartments.settings.of(settingsExtensions(settings, fileName)),
     ]
 
-    if (s?.lineNumbers !== false) {
-      extensions.push(lineNumbers(), highlightActiveLineGutter())
-    }
-    if (s?.codeFolding !== false) {
-      extensions.push(foldGutter(), keymap.of(foldKeymap))
-    }
-    if (s?.bracketMatching !== false) {
-      extensions.push(bracketMatching())
-    }
-    if (s?.autoCloseBrackets !== false) {
-      extensions.push(closeBrackets(), keymap.of(closeBracketsKeymap))
-    }
-    extensions.push(autocompletion(), keymap.of(completionKeymap))
-    extensions.push(search(), keymap.of(searchKeymap))
-    if (s?.highlightSelection !== false) {
-      extensions.push(highlightSelectionMatches())
-    }
-    if (s?.showWhitespace) {
-      extensions.push(highlightWhitespace())
-    }
-    if (s?.wordWrap !== "off") {
-      extensions.push(EditorView.lineWrapping)
-    }
-    if (s?.linter !== false && (fileName.endsWith(".json") || fileName.endsWith(".json5"))) {
-      extensions.push(lintGutter(), linter(jsonParseLinter()), keymap.of(lintKeymap))
-    }
-
-    if (s?.vimMode) {
-      extensions.push(vim())
-    } else if (s?.keymapScheme === "vscode") {
-      extensions.push(keymap.of([...vscodeKeymap, indentWithTab]))
-    } else if (s?.keymapScheme === "emacs") {
-      extensions.push(emacs(), keymap.of([indentWithTab]))
-    } else {
-      extensions.push(keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]))
-    }
-
-    extensions.push(
-      EditorView.theme(
-        {
-          "&": {
-            height: "100%",
-            backgroundColor: "transparent",
-            fontSize: `${s?.fontSize ?? 13}px`,
-          },
-          ".cm-scroller": {
-            fontFamily:
-              '"JetBrains Mono", "Fira Code", "Consolas", "Menlo", monospace',
-            lineHeight: "1.7",
-          },
-          ".cm-gutters": {
-            backgroundColor: "transparent",
-            border: "none",
-            color: "var(--muted-foreground)",
-          },
-          ".cm-content": { padding: "12px 0" },
-          ".cm-activeLine": { backgroundColor: "var(--muted)" },
-          ".cm-activeLineGutter": { backgroundColor: "transparent" },
-          "&.cm-focused": { outline: "none" },
-        },
-        { dark: isDark }
-      )
-    )
-
     const view = new EditorView({ parent, doc: value, extensions })
-    return () => view.destroy()
+    viewRef.current = view
+    return () => {
+      view.destroy()
+      viewRef.current = null
+      compartmentRef.current = null
+    }
     // value is only used as the initial document; remount with key to reset.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fileName, isDark, settings])
+  }, [fileName])
+
+  useEffect(() => {
+    const view = viewRef.current
+    const compartments = compartmentRef.current
+    if (!view || !compartments) return
+    const current = settingsRef.current
+    view.dispatch({
+      effects: [
+        compartments.theme.reconfigure(themeExtensions(current.isDark)),
+        compartments.settings.reconfigure(
+          settingsExtensions(current.settings, fileName)
+        ),
+      ],
+    })
+  }, [configKey, fileName])
 
   return <div ref={containerRef} className="h-full overflow-hidden" />
+}
+
+function themeExtensions(isDark: boolean): Extension[] {
+  return [
+    syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle),
+    EditorView.theme(
+      {
+        "&": {
+          height: "100%",
+          backgroundColor: "transparent",
+        },
+        ".cm-scroller": {
+          fontFamily:
+            '"JetBrains Mono", "Fira Code", "Consolas", "Menlo", monospace',
+          lineHeight: "1.7",
+        },
+        ".cm-gutters": {
+          backgroundColor: "transparent",
+          border: "none",
+          color: "var(--muted-foreground)",
+        },
+        ".cm-content": { padding: "12px 0" },
+        ".cm-activeLine": { backgroundColor: "var(--muted)" },
+        ".cm-activeLineGutter": { backgroundColor: "transparent" },
+        "&.cm-focused": { outline: "none" },
+      },
+      { dark: isDark }
+    ),
+  ]
+}
+
+function settingsExtensions(
+  s: CodeMirrorSettings | undefined,
+  fileName: string
+): Extension[] {
+  const tabSize = s?.tabSize ?? 4
+  const extensions: Extension[] = [
+    EditorView.theme({
+      "&": { fontSize: `${s?.fontSize ?? 13}px` },
+    }),
+    EditorState.tabSize.of(tabSize),
+    indentUnit.of(" ".repeat(tabSize)),
+  ]
+
+  if (s?.lineNumbers !== false) {
+    extensions.push(lineNumbers(), highlightActiveLineGutter())
+  }
+  if (s?.codeFolding !== false) {
+    extensions.push(foldGutter(), keymap.of(foldKeymap))
+  }
+  if (s?.bracketMatching !== false) {
+    extensions.push(bracketMatching())
+  }
+  if (s?.autoCloseBrackets !== false) {
+    extensions.push(closeBrackets(), keymap.of(closeBracketsKeymap))
+  }
+  extensions.push(autocompletion(), keymap.of(completionKeymap))
+  extensions.push(search(), keymap.of(searchKeymap))
+  if (s?.highlightSelection !== false) {
+    extensions.push(highlightSelectionMatches())
+  }
+  if (s?.showWhitespace) {
+    extensions.push(highlightWhitespace())
+  }
+  if (s?.wordWrap !== "off") {
+    extensions.push(EditorView.lineWrapping)
+  }
+  if (
+    s?.linter !== false &&
+    (fileName.endsWith(".json") || fileName.endsWith(".json5"))
+  ) {
+    extensions.push(lintGutter(), linter(jsonParseLinter()), keymap.of(lintKeymap))
+  }
+
+  if (s?.vimMode) {
+    extensions.push(vim())
+  } else if (s?.keymapScheme === "vscode") {
+    extensions.push(keymap.of([...vscodeKeymap, indentWithTab]))
+  } else if (s?.keymapScheme === "emacs") {
+    extensions.push(emacs(), keymap.of([indentWithTab]))
+  } else {
+    extensions.push(
+      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab])
+    )
+  }
+
+  return extensions
 }

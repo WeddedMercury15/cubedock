@@ -60,9 +60,9 @@ function SettingRow({
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           {icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
-          <span className="text-sm font-medium">{label}</span>
+          <span className="shrink-0 text-sm font-medium">{label}</span>
         </div>
-        {children}
+        <div className="flex min-w-0 shrink-0 items-center">{children}</div>
       </div>
       {description && (
         <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
@@ -153,7 +153,7 @@ export function EditorSettingsDialog({
     onChange: (value: KeymapScheme) => void
   ) => (
     <Select value={value} items={keymapItems} onValueChange={(v) => onChange((v ?? "default") as KeymapScheme)}>
-      <SelectTrigger className="w-32">
+      <SelectTrigger className="w-24 sm:w-32">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -235,10 +235,11 @@ export function EditorSettingsDialog({
                       />
                     </div>
                     <SettingRow icon={<KeyboardIcon className="size-4" />} label={tr("keymapScheme")}>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <Button
                           variant="ghost"
                           size="sm"
+                          className="px-2"
                           onClick={() => setCompareOpen(true)}
                         >
                           <InfoIcon data-icon />
@@ -391,9 +392,10 @@ export function EditorSettingsDialog({
             )}
           </div>
 
-          <DialogFooter className="shrink-0 min-w-0 sm:justify-between">
+          <DialogFooter className="-mx-4 -mb-4 flex-row flex-nowrap items-center justify-between gap-2 shrink-0 min-w-0 sm:justify-between">
             <Button
               variant="ghost"
+              className="shrink-0"
               onClick={() => {
                 setCm({ ...CODEMIRROR_DEFAULTS })
                 setMonaco({ ...MONACO_DEFAULTS })
@@ -402,7 +404,7 @@ export function EditorSettingsDialog({
               <RotateCcwIcon data-icon />
               {tr("reset")}
             </Button>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
                 {t("common.cancel")}
               </Button>

@@ -91,13 +91,13 @@ import {
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -1342,8 +1342,9 @@ export function ServerFilesPage() {
         </DialogContent>
       </Dialog>
 
-      <Sheet
+      <Drawer
         open={editing !== null}
+        swipeDirection="right"
         onOpenChange={(open) => {
           if (!open) {
             setEditing(null)
@@ -1351,15 +1352,28 @@ export function ServerFilesPage() {
           }
         }}
       >
-        <SheetContent className="w-full sm:max-w-3xl!">
-          <SheetHeader>
-            <SheetTitle className="flex items-center gap-2 pr-8">
-              <span className="truncate">{editing?.entry.name}</span>
-              {dirty && (
-                <Badge variant="secondary">{t("server.files.unsaved")}</Badge>
-              )}
-            </SheetTitle>
-            <SheetDescription className="flex flex-wrap items-center justify-between gap-2">
+        <DrawerContent className="data-[swipe-axis=x]:w-full! data-[swipe-axis=x]:sm:w-3xl! data-[swipe-direction=right]:rounded-none! data-[swipe-direction=right]:border-l! rounded-none border-0">
+          <DrawerHeader className="shrink-0 gap-2 border-b p-3 md:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <DrawerTitle className="flex min-w-0 items-center gap-2">
+                <span className="truncate">{editing?.entry.name}</span>
+                {dirty && (
+                  <Badge variant="secondary">{t("server.files.unsaved")}</Badge>
+                )}
+              </DrawerTitle>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("common.close")}
+                onClick={() => {
+                  setEditing(null)
+                  setDirty(false)
+                }}
+              >
+                <XIcon />
+              </Button>
+            </div>
+            <DrawerDescription className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
               <span className="truncate font-mono text-xs">{editing?.path}</span>
               <div className="flex items-center gap-2">
                 <ToggleGroup
@@ -1403,10 +1417,13 @@ export function ServerFilesPage() {
                   </TooltipContent>
                 </Tooltip>
               </div>
-            </SheetDescription>
-          </SheetHeader>
+            </DrawerDescription>
+          </DrawerHeader>
 
-          <div className="min-h-0 flex-1 overflow-hidden border-y">
+          <div
+            data-base-ui-swipe-ignore
+            className="min-h-0 flex-1 overflow-hidden"
+          >
             {content.isLoading || (editing && loadedPath !== editing.path) ? (
               <LoadingState />
             ) : content.isError ? (
@@ -1455,8 +1472,14 @@ export function ServerFilesPage() {
             )}
           </div>
 
-          <SheetFooter className="flex-row justify-end">
-            <Button variant="outline" onClick={() => setEditing(null)}>
+          <DrawerFooter className="flex-row items-center justify-end gap-2 border-t p-3 md:p-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setEditing(null)
+                setDirty(false)
+              }}
+            >
               {t("common.cancel")}
             </Button>
             <Button
@@ -1466,9 +1489,9 @@ export function ServerFilesPage() {
               {save.isPending && <Spinner />}
               {t("common.save")}
             </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
 
       <EditorSettingsDialog
         open={settingsOpen}
