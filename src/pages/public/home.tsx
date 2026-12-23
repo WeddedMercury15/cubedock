@@ -29,6 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Marquee } from "@/components/ui/marquee"
 import { useSite } from "@/hooks/use-site"
 import { assetUrl } from "@/lib/api/client"
 import { useI18n } from "@/i18n"
@@ -442,20 +443,25 @@ export function HomePage() {
         </div>
         <div className="mt-8 flex flex-col gap-4 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
           {[reviews.slice(0, 3), reviews.slice(3)].map((row, rowIndex) => (
-            <div key={rowIndex} className="group flex overflow-hidden">
-              <div
-                className={
-                  "flex w-max gap-4 px-2 group-hover:[animation-play-state:paused] motion-reduce:animate-none " +
-                  (rowIndex === 0
-                    ? "animate-[review-marquee-left_48s_linear_infinite]"
-                    : "animate-[review-marquee-right_52s_linear_infinite]")
-                }
-              >
-                {[...row, ...row].map((review, index) => (
-                  <ReviewCard key={`${review.name}-${index}`} review={review} />
-                ))}
-              </div>
-            </div>
+            <Marquee
+              key={rowIndex}
+              pauseOnHover
+              reverse={rowIndex === 1}
+              repeat={2}
+              className={
+                (rowIndex === 0 ? "[--duration:96s]" : "[--duration:104s]") +
+                " [--gap:1rem] p-0"
+              }
+            >
+              {[0, 1, 2].flatMap((repeat) =>
+                row.map((review) => (
+                  <ReviewCard
+                    key={`${review.name}-${repeat}`}
+                    review={review}
+                  />
+                ))
+              )}
+            </Marquee>
           ))}
         </div>
       </section>
