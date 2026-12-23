@@ -276,10 +276,15 @@ export function ServerFilesPage() {
   const uuid = params.uuid ?? ""
   const queryClient = useQueryClient()
   const uploadInputRef = useRef<HTMLInputElement>(null)
+  const breadcrumbRef = useRef<HTMLElement>(null)
   const openedFromQuery = useRef(false)
   const dragDepth = useRef(0)
 
   const [path, setPath] = useState(() => search.path || "/")
+  useEffect(() => {
+    const el = breadcrumbRef.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [path])
   const [prompt, setPrompt] = useState<PromptState>(null)
   const [promptValue, setPromptValue] = useState("")
   const [editing, setEditing] = useState<{
@@ -757,9 +762,12 @@ export function ServerFilesPage() {
             >
               <ArrowUpIcon />
             </Button>
-            <Breadcrumb className="min-w-0">
-              <BreadcrumbList>
-                <BreadcrumbItem>
+            <Breadcrumb
+              ref={breadcrumbRef}
+              className="min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              <BreadcrumbList className="w-max flex-nowrap items-center gap-1 whitespace-nowrap">
+                <BreadcrumbItem className="shrink-0">
                   {segments.length === 0 ? (
                     <BreadcrumbPage className={CRUMB_BOX}>
                       <HardDriveIcon className="size-3.5" />
@@ -783,10 +791,10 @@ export function ServerFilesPage() {
                   const isLast = index === segments.length - 1
                   return (
                     <Fragment key={segmentPath}>
-                      <BreadcrumbSeparator>
+                      <BreadcrumbSeparator className="shrink-0">
                         <ChevronRightIcon />
                       </BreadcrumbSeparator>
-                      <BreadcrumbItem>
+                      <BreadcrumbItem className="shrink-0">
                         {isLast ? (
                          <BreadcrumbPage className={CRUMB_BOX}>
                            {segment}
@@ -905,14 +913,23 @@ export function ServerFilesPage() {
               <FilePlusIcon />
             </Button>
             <Button
-              size="sm"
+              size="icon-sm"
+              className="sm:hidden"
+              title={uploading ? t("server.files.uploading") : t("server.files.upload")}
+              aria-label={uploading ? t("server.files.uploading") : t("server.files.upload")}
               disabled={uploading}
               onClick={() => uploadInputRef.current?.click()}
             >
               {uploading ? <Spinner /> : <UploadIcon />}
-              <span className="hidden sm:inline">
-                {uploading ? t("server.files.uploading") : t("server.files.upload")}
-              </span>
+            </Button>
+            <Button
+              size="sm"
+              className="hidden sm:inline-flex"
+              disabled={uploading}
+              onClick={() => uploadInputRef.current?.click()}
+            >
+              {uploading ? <Spinner /> : <UploadIcon />}
+              {uploading ? t("server.files.uploading") : t("server.files.upload")}
             </Button>
             <input
               ref={uploadInputRef}
