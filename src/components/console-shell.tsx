@@ -1,8 +1,10 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react"
@@ -24,6 +26,7 @@ import {
 } from "@/components/ui/sidebar"
 import { useSite } from "@/hooks/use-site"
 import { useI18n } from "@/i18n"
+import { useAuthStore } from "@/stores/auth"
 
 export const CONSOLE_SHELL_OWNER = Symbol("console-shell")
 export const SERVER_SHELL_OWNER = Symbol("server-shell")
@@ -64,6 +67,21 @@ export function ConsoleShell() {
   const reduceMotion = useReducedMotion()
   const [registration, setRegistration] =
     useState<ConsoleShellRegistration | null>(null)
+  const session = useAuthStore((state) => state.session)
+  const loadUser = useAuthStore((state) => state.loadUser)
+  const loadedFor = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!session) {
+      loadedFor.current = null
+      return
+    }
+    if (loadedFor.current === session.accessToken || useAuthStore.getState().user) {
+      return
+    }
+    loadedFor.current = session.accessToken
+    void loadUser()
+  }, [session, loadUser])
 
   const register = useMemo(
     () => (next: ConsoleShellRegistration) => setRegistration(next),

@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react"
 import { motion, useReducedMotion } from "motion/react"
 import { Link, Outlet, useRouterState } from "@tanstack/react-router"
 import {
@@ -21,25 +20,13 @@ import {
 } from "@/components/ui/sidebar"
 import { useI18n } from "@/i18n"
 import { enterMotion } from "@/lib/motion"
-import { useAuthStore } from "@/stores/auth"
 
 export function AppLayout() {
   const { t } = useI18n()
-  const session = useAuthStore((state) => state.session)
-  const user = useAuthStore((state) => state.user)
-  const loadUser = useAuthStore((state) => state.loadUser)
-  const bootstrapped = useRef(false)
   const reduceMotion = useReducedMotion()
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
-
-  useEffect(() => {
-    if (session && !user && !bootstrapped.current) {
-      bootstrapped.current = true
-      void loadUser()
-    }
-  }, [session, user, loadUser])
 
   const title = pathname.startsWith("/account/notifications")
     ? t("account.notifications.title")
