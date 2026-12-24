@@ -1,4 +1,5 @@
-import { agentFetch, agentRequest } from "./agent"
+import { agentRequest } from "./agent"
+import { API_BASE } from "./client"
 
 export type RemoteFile = {
   name: string
@@ -38,6 +39,51 @@ export function parentPath(path: string) {
   const clean = path.replace(/\/+$/, "")
   const index = clean.lastIndexOf("/")
   return index <= 0 ? "/" : clean.slice(0, index)
+}
+
+type DownloadLinkResponse = {
+  url?: string
+  name?: string
+}
+
+// Align with the old panel: mint a short-lived download token URL and hand it to
+// the browser via a hidden anchor instead of buffering the whole file into a blob.
+async function createDownloadLink(
+  uuid: string,
+  paths: string[],
+  name: string
+): Promise<string> {
+  const data = await agentRequest<DownloadLinkResponse>(
+    uuid,
+    "/files/download-link",
+    {
+      method: "POST",
+      body: { paths, format: "zip", name },
+      timeout: 60_000,
+    }
+  )
+  const url = String(data?.url ?? "")
+  if (!url) {
+    throw new Error("Missing download URL")
+  }
+  if (/^https?:\/\//i.test(url)) {
+    return url
+  }
+  if (url.startsWith("/server/")) {
+    return `${API_BASE}${url}`
+  }
+  const suffix = url.startsWith("/") ? url : `/${url}`
+  return `${API_BASE}/server/${encodeURIComponent(uuid)}${suffix}`
+}
+
+function openDownloadUrl(url: string) {
+  const link = document.createElement("a")
+  link.href = url
+  link.rel = "noopener"
+  link.style.display = "none"
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
 }
 
 export const filesApi = {
@@ -92,16 +138,9 @@ export const filesApi = {
     })
   },
   download: async (uuid: string, path: string, name: string) => {
-    const response = await agentFetch(uuid, "/files/download", {
-      query: { path },
-      timeout: 600_000,
-    })
-    const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = name
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    openDownloadUrl(await createDownloadLink(uuid, [path], name))
+  },
+  downloadZip: async (uuid: string, paths: string[], name: string) => {
+    openDownloadUrl(await createDownloadLink(uuid, paths, name))
   },
 }

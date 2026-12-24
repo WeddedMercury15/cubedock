@@ -101,6 +101,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { toast } from "@/components/ui/toast"
 import {
   Table,
   TableBody,
@@ -118,6 +119,7 @@ import {
 } from "@/lib/api/files"
 import { formatBytes, formatDate, formatDateTime } from "@/lib/format"
 import { useEditorSettings } from "@/lib/editor-settings"
+import { getFileOpenPolicy } from "@/lib/file-open-policy"
 import { cn } from "@/lib/utils"
 
 const MonacoEditor = lazy(() =>
@@ -291,6 +293,12 @@ export function ServerFilesPage() {
     entry: RemoteFile
     path: string
   } | null>(null)
+  const [blockedPreview, setBlockedPreview] = useState<{
+    entry: RemoteFile
+    path: string
+  } | null>(null)
+  // Kept separate from the payload so the text survives the close animation.
+  const [blockedPreviewOpen, setBlockedPreviewOpen] = useState(false)
   const [draft, setDraft] = useState("")
   const [loadedPath, setLoadedPath] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -328,18 +336,32 @@ export function ServerFilesPage() {
     if (openedFromQuery.current || !search.open || !uuid) {
       return
     }
+    // Wait for the directory listing so the size-based policy uses the real entry.
+    if (files.isLoading) {
+      return
+    }
     openedFromQuery.current = true
     const filePath = joinPath(search.path || "/", search.open)
-    setEditing({
-      entry: {
+    const entry =
+      (files.data ?? []).find(
+        (item) => !item.isDir && joinPath(path, item.name) === filePath
+      ) ??
+      {
         name: search.open,
         path: filePath,
         isDir: false,
         size: 0,
-      },
-      path: filePath,
-    })
-  }, [search.open, search.path, uuid])
+      }
+    if (getFileOpenPolicy(entry).kind === "edit") {
+      // Same one-shot deep-link open the page always had; the listing load
+      // only delays it so the size policy can see the real entry.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setEditing({ entry, path: filePath })
+    } else {
+      setBlockedPreview({ entry, path: filePath })
+      setBlockedPreviewOpen(true)
+    }
+  }, [search.open, search.path, uuid, files.isLoading, files.data, path])
 
   useEffect(() => {
     if (editing && content.data !== undefined) {
@@ -544,11 +566,10 @@ export function ServerFilesPage() {
     : []
 
   function menuActionsFor(entry: RemoteFile) {
-    const key = fullPath(entry)
     return {
       onOpen: () => openEntry(entry),
-      onEdit: () => setEditing({ entry, path: key }),
-      onDownload: () => void filesApi.download(uuid, key, entry.name),
+      onEdit: () => editEntry(entry),
+      onDownload: () => downloadOne(entry),
       onRename: () => openPrompt({ kind: "rename", entry }),
       onDuplicate: () => openPrompt({ kind: "duplicate", entry }),
       onMove: () => openPrompt({ kind: "move", entry }),
@@ -643,21 +664,55 @@ export function ServerFilesPage() {
     action.mutate({ kind: "delete", paths: prompt.entries.map(fullPath) })
   }
 
+  function editEntry(entry: RemoteFile) {
+    const key = fullPath(entry)
+    if (getFileOpenPolicy(entry).kind !== "edit") {
+      setBlockedPreview({ entry, path: key })
+      setBlockedPreviewOpen(true)
+      return
+    }
+    setEditing({ entry, path: key })
+    setDraft("")
+    setDirty(false)
+  }
+
   function openEntry(entry: RemoteFile) {
     if (entry.isDir) {
       setPath(fullPath(entry))
     } else {
-      setEditing({ entry, path: fullPath(entry) })
-      setDraft("")
-      setDirty(false)
+      editEntry(entry)
     }
   }
 
+  function downloadFailed(cause: unknown) {
+    toast.add({
+      title: t("server.files.downloadFailed"),
+      description: cause instanceof Error ? cause.message : undefined,
+      type: "error",
+    })
+  }
+
+  function downloadOne(entry: RemoteFile) {
+    const key = fullPath(entry)
+    void filesApi.download(uuid, key, entry.name).catch(downloadFailed)
+  }
+
   async function downloadEntries(entriesToDownload: RemoteFile[]) {
-    for (const entry of entriesToDownload) {
-      if (!entry.isDir) {
-        await filesApi.download(uuid, fullPath(entry), entry.name)
+    if (!entriesToDownload.length) return
+    try {
+      if (entriesToDownload.length === 1) {
+        const only = entriesToDownload[0]
+        await filesApi.download(uuid, fullPath(only), only.name)
+        return
       }
+      const name = `files-${entriesToDownload.length}.zip`
+      await filesApi.downloadZip(
+        uuid,
+        entriesToDownload.map(fullPath),
+        name
+      )
+    } catch (cause) {
+      downloadFailed(cause)
     }
   }
 
@@ -1054,10 +1109,8 @@ export function ServerFilesPage() {
                           <RowActions
                             entry={entry}
                             t={t}
-                            onEdit={() => setEditing({ entry, path: key })}
-                            onDownload={() =>
-                              void filesApi.download(uuid, key, entry.name)
-                            }
+                            onEdit={() => editEntry(entry)}
+                            onDownload={() => downloadOne(entry)}
                             onRename={() => openPrompt({ kind: "rename", entry })}
                             onDuplicate={() =>
                               openPrompt({ kind: "duplicate", entry })
@@ -1112,10 +1165,8 @@ export function ServerFilesPage() {
                       <RowActions
                         entry={entry}
                         t={t}
-                        onEdit={() => setEditing({ entry, path: key })}
-                        onDownload={() =>
-                          void filesApi.download(uuid, key, entry.name)
-                        }
+                        onEdit={() => editEntry(entry)}
+                        onDownload={() => downloadOne(entry)}
                         onRename={() => openPrompt({ kind: "rename", entry })}
                         onDuplicate={() =>
                           openPrompt({ kind: "duplicate", entry })
@@ -1354,6 +1405,35 @@ export function ServerFilesPage() {
               {prompt?.kind === "delete"
                 ? t("server.files.delete")
                 : t("common.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={blockedPreviewOpen} onOpenChange={setBlockedPreviewOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("server.files.noPreviewTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("server.files.noPreviewBody", {
+                name: blockedPreview?.entry.name ?? "",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBlockedPreviewOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              onClick={() => {
+                if (!blockedPreview) return
+                const entry = blockedPreview.entry
+                setBlockedPreviewOpen(false)
+                downloadOne(entry)
+              }}
+            >
+              <DownloadIcon />
+              {t("server.files.download")}
             </Button>
           </DialogFooter>
         </DialogContent>
