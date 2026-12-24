@@ -36,6 +36,7 @@ import {
   HistoryIcon,
 } from "lucide-react"
 
+import { ConsoleShellSlots, SERVER_SHELL_OWNER } from "@/components/console-shell"
 import { ErrorState, LoadingState } from "@/components/page-state"
 import { serverStatusKey, StatusBadge } from "@/components/status-badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -52,24 +53,17 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import {
-  Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarProvider,
-  SidebarSeparator,
-  SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { Switch } from "@/components/ui/switch"
 import { useServer } from "@/hooks/use-server"
-import { useSite } from "@/hooks/use-site"
 import { useI18n, type MessageKey } from "@/i18n"
 import { serversApi } from "@/lib/api/servers"
 import type {
@@ -90,7 +84,6 @@ function readExpertMode() {
 
 export function ServerLayout() {
   const { t } = useI18n()
-  const { panelName } = useSite()
   const params = useParams({ strict: false }) as { uuid?: string }
   const uuid = params.uuid ?? ""
   const query = useServer(uuid)
@@ -174,19 +167,27 @@ export function ServerLayout() {
   }
 
   if (query.isLoading) {
-    return <LoadingState />
+    return (
+      <>
+        <ConsoleShellSlots owner={SERVER_SHELL_OWNER} />
+        <LoadingState />
+      </>
+    )
   }
 
   if (query.isError || !query.data) {
     return (
-      <div className="p-6">
-        <ErrorState
-          message={
-            query.error instanceof Error ? query.error.message : undefined
-          }
-          onRetry={() => void query.refetch()}
-        />
-      </div>
+      <>
+        <ConsoleShellSlots owner={SERVER_SHELL_OWNER} />
+        <div className="p-6">
+          <ErrorState
+            message={
+              query.error instanceof Error ? query.error.message : undefined
+            }
+            onRetry={() => void query.refetch()}
+          />
+        </div>
+      </>
     )
   }
 
@@ -366,33 +367,12 @@ export function ServerLayout() {
       }
 
   return (
-    <SidebarProvider>
-      <Sidebar variant="sidebar" collapsible="icon">
-        <SidebarHeader className="gap-3">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="lg" render={<Link to="/" />}>
-                <span className="flex size-7 shrink-0 items-center justify-center">
-                  <img
-                    src="/brand/logo.png"
-                    alt=""
-                    className="size-6 object-contain"
-                  />
-                </span>
-                <div className="flex max-w-[240px] min-w-0 flex-col gap-0.5 overflow-hidden leading-none transition-[max-width,opacity] duration-200 ease-linear group-data-[collapsible=icon]:max-w-0 group-data-[collapsible=icon]:opacity-0">
-                  <span className="truncate font-heading text-sm font-semibold">
-                    {panelName}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {t("common.servers")}
-                  </span>
-                </div>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-          <ServerSwitcher server={server} pathname={pathname} />
-        </SidebarHeader>
-        <SidebarContent ref={contentRef}>
+    <>
+      <ConsoleShellSlots
+        owner={SERVER_SHELL_OWNER}
+        sidebarHeader={<ServerSwitcher server={server} pathname={pathname} />}
+        sidebarContent={
+          <SidebarContent ref={contentRef}>
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -422,9 +402,10 @@ export function ServerLayout() {
               </motion.div>
             )}
           </AnimatePresence>
-        </SidebarContent>
-        <SidebarSeparator />
-        <SidebarFooter>
+          </SidebarContent>
+        }
+        sidebarFooter={
+          <SidebarFooter>
           {/* Expert mode: one nav-style button. Icon stays, label collapses with
               max-width/opacity like every other nav item; click opens a popover. */}
           <Popover>
@@ -488,14 +469,16 @@ export function ServerLayout() {
               </span>
             )}
           </div>
-        </SidebarFooter>
-      </Sidebar>
-      <SidebarInset>
-        <header className="sticky top-0 z-40 flex h-14 shrink-0 flex-wrap items-center gap-2 border-b bg-background/80 px-3 backdrop-blur md:px-4">
-          <SidebarTrigger />
+          </SidebarFooter>
+        }
+        header={
+          <>
           <span className="truncate text-sm font-medium">{server.name}</span>
           <StatusBadge status={server.status} />
-          <div className="ml-auto flex items-center gap-1.5">
+          </>
+        }
+        headerActions={
+          <>
             <Button
               variant="ghost"
               size="icon-sm"
@@ -523,8 +506,9 @@ export function ServerLayout() {
             >
               <RotateCwIcon />
             </Button>
-          </div>
-        </header>
+          </>
+        }
+      />
         {power.isError && (
           <div className="px-4 pt-4">
             <Alert variant="destructive">
@@ -549,8 +533,7 @@ export function ServerLayout() {
             <Outlet />
           </motion.div>
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }
 

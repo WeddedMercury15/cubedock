@@ -10,6 +10,7 @@ import { z } from "zod"
 
 import { AppLayout } from "@/components/app-layout"
 import { AuthLayout } from "@/components/auth-layout"
+import { ConsoleShell } from "@/components/console-shell"
 import { PublicLayout } from "@/components/public-layout"
 import { ServerLayout } from "@/components/server-layout"
 import { AccountPage } from "@/pages/app/account"
@@ -74,6 +75,12 @@ type RouterContext = {
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: () => <Outlet />,
   notFoundComponent: NotFoundPage,
+})
+
+const consoleShellRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "console-shell",
+  component: ConsoleShell,
 })
 
 function requireAuth() {
@@ -206,7 +213,7 @@ const netdiskOAuthReturnRoute = createRoute({
 })
 
 const appLayoutRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => consoleShellRoute,
   id: "app",
   component: AppLayout,
   beforeLoad: requireAuth,
@@ -265,7 +272,7 @@ const paymentReturnRoute = createRoute({
 })
 
 const serverLayoutRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => consoleShellRoute,
   path: "/servers/$uuid",
   component: ServerLayout,
   beforeLoad: requireAuth,
@@ -442,37 +449,39 @@ const routeTree = rootRoute.addChildren([
     oauthCallbackRoute,
     netdiskOAuthReturnRoute,
   ]),
-  appLayoutRoute.addChildren([
-    serversRoute,
-    createServerRoute,
-    accountRoute,
-    accountNotificationsRoute,
-    accountBillingRoute,
-    checkoutRoute,
-    supportRoute,
-    paymentReturnRoute,
-  ]),
-  serverLayoutRoute.addChildren([
-    serverIndexRoute,
-    serverConsoleRoute,
-    serverFilesRoute,
-    serverFileEditRoute,
-    serverMgmtPanelsRoute,
-    serverMetricsRoute,
-    serverBackupsRoute,
-    serverActivityRoute,
-    serverSettingsRoute,
-    serverSubusersRoute,
-    serverStartupRoute,
-    serverNetworkRoute,
-    serverSnapshotsRoute,
-    serverSchedulesRoute,
-    serverReinstallRoute,
-    serverDatabasesRoute,
-    serverPlayersRoute,
-    serverLegacyDstRoute,
-    serverPluginsRoute,
-    serverAiRoute,
+  consoleShellRoute.addChildren([
+    appLayoutRoute.addChildren([
+      serversRoute,
+      createServerRoute,
+      accountRoute,
+      accountNotificationsRoute,
+      accountBillingRoute,
+      checkoutRoute,
+      supportRoute,
+      paymentReturnRoute,
+    ]),
+    serverLayoutRoute.addChildren([
+      serverIndexRoute,
+      serverConsoleRoute,
+      serverFilesRoute,
+      serverFileEditRoute,
+      serverMgmtPanelsRoute,
+      serverMetricsRoute,
+      serverBackupsRoute,
+      serverActivityRoute,
+      serverSettingsRoute,
+      serverSubusersRoute,
+      serverStartupRoute,
+      serverNetworkRoute,
+      serverSnapshotsRoute,
+      serverSchedulesRoute,
+      serverReinstallRoute,
+      serverDatabasesRoute,
+      serverPlayersRoute,
+      serverLegacyDstRoute,
+      serverPluginsRoute,
+      serverAiRoute,
+    ]),
   ]),
   desktopRoute,
   serverDesktopRoute,
@@ -483,6 +492,7 @@ export const router = createRouter({
   context: { queryClient },
   defaultPreload: "intent",
   scrollRestoration: true,
+  defaultPendingMs: 0,
 })
 
 declare module "@tanstack/react-router" {

@@ -9,32 +9,22 @@ import {
   UserIcon,
 } from "lucide-react"
 
-import { AnnouncementBell } from "@/components/announcement-bell"
-import { NotificationBell } from "@/components/notification-bell"
-import { UserMenu } from "@/components/user-menu"
+import { ConsoleShellSlots } from "@/components/console-shell"
 import { Separator } from "@/components/ui/separator"
 import {
-  Sidebar,
-  SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarProvider,
-  SidebarTrigger,
 } from "@/components/ui/sidebar"
-import { useSite } from "@/hooks/use-site"
 import { useI18n } from "@/i18n"
 import { enterMotion } from "@/lib/motion"
 import { useAuthStore } from "@/stores/auth"
 
 export function AppLayout() {
   const { t } = useI18n()
-  const { panelName } = useSite()
   const session = useAuthStore((state) => state.session)
   const user = useAuthStore((state) => state.user)
   const loadUser = useAuthStore((state) => state.loadUser)
@@ -82,32 +72,9 @@ export function AppLayout() {
   ]
 
   return (
-    <SidebarProvider>
-      <Sidebar variant="sidebar" collapsible="icon">
-        <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="lg" render={<Link to="/" />}>
-                <span className="flex size-7 shrink-0 items-center justify-center">
-                  <img
-                    src="/brand/logo.png"
-                    alt=""
-                    className="size-6 object-contain"
-                  />
-                </span>
-                <div className="flex max-w-[240px] min-w-0 flex-col gap-0.5 overflow-hidden leading-none transition-[max-width,opacity] duration-200 ease-linear group-data-[collapsible=icon]:max-w-0 group-data-[collapsible=icon]:opacity-0">
-                  <span className="truncate font-heading text-sm font-semibold">
-                    {panelName}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {t("nav.console")}
-                  </span>
-                </div>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarHeader>
-        <SidebarContent>
+    <>
+      <ConsoleShellSlots
+        sidebarContent={
           <SidebarGroup>
             <SidebarGroupLabel>{t("nav.console")}</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -131,25 +98,19 @@ export function AppLayout() {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-        </SidebarContent>
-      </Sidebar>
-      <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-4">
-          <SidebarTrigger />
+        }
+        header={
+          <>
           <Separator orientation="vertical" className="h-5" />
           <span className="truncate text-sm font-medium">{title}</span>
-          <div className="ml-auto flex items-center gap-1">
-            <AnnouncementBell />
-            <NotificationBell />
-            <UserMenu />
-          </div>
-        </header>
+          </>
+        }
+      />
         <main className="flex-1 p-4 md:p-6">
           <motion.div key={pathname} {...enterMotion(Boolean(reduceMotion))}>
             <Outlet />
           </motion.div>
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }
