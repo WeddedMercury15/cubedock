@@ -39,8 +39,13 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { useI18n } from "@/i18n"
-import { API_BASE } from "@/lib/api/client"
 import { serversApi } from "@/lib/api/servers"
+import {
+  diffConsoleHistory,
+  isConsoleEchoExactMatch,
+  isConsoleEchoMatch,
+  splitConsoleOutputLines,
+} from "@/lib/terminal/console-output"
 import {
   TERMINAL_FONT_FAMILY,
   buildXtermTheme,
@@ -61,12 +66,22 @@ import "@xterm/xterm/css/xterm.css"
 type ConnectionState = "connecting" | "connected" | "disconnected" | "error"
 
 const HISTORY_LIMIT = 50
-const MAX_LOG_LINES = 20_000
+const ECHO_HISTORY_LIMIT = 40
+const MAX_LOG_LINES = 1_000
 const MIN_FONT_SIZE = 8
 const MAX_FONT_SIZE = 32
+const RESIZE_RETRY_DELAYS = [250, 900]
 
 function socketUrl(uuid: string, token: string, consoleWsUrl?: string) {
-  if (API_BASE || window.location.origin === "https://cubedock.cn") {
+  if (consoleWsUrl) {
+    const url = new URL(consoleWsUrl, window.location.origin)
+    url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
+    if (!url.searchParams.has("token")) {
+      url.searchParams.set("token", token)
+    }
+    return url.toString()
+  }
+  if (window.location.origin === "https://cubedock.cn") {
     return `wss://console.cubedock.cn/server/${uuid}/api/console/ws`
   }
 
@@ -80,34 +95,10 @@ function socketUrl(uuid: string, token: string, consoleWsUrl?: string) {
 }
 
 function openSocket(uuid: string, token: string, consoleWsUrl?: string) {
-  return new WebSocket(socketUrl(uuid, token, consoleWsUrl), [
-    "np.console",
-    `np.jwt.${token}`,
-  ])
-}
-
-function lineText(value: unknown) {
-  if (typeof value === "string") {
-    return value.replace(/[\r\n]+$/, "")
-  }
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>
-    if (typeof record.line === "string") {
-      return record.line.replace(/[\r\n]+$/, "")
-    }
-    if (typeof record.text === "string") {
-      return record.text.replace(/[\r\n]+$/, "")
-    }
-  }
-  return JSON.stringify(value)
-}
-
-const TERMINAL_REPORT_PREFIX = /^(?:(?:\^\[)?\[\??\d+(?:;\d+)*\$?[A-Za-z])+/
-
-function normalizeLines(value: unknown) {
-  return lineText(value)
-    .split(/\r?\n/)
-    .map((line) => line.replace(TERMINAL_REPORT_PREFIX, ""))
+  const url = socketUrl(uuid, token, consoleWsUrl)
+  return window.location.origin === "https://cubedock.cn" && !consoleWsUrl
+    ? new WebSocket(url, ["np.console", `np.jwt.${token}`])
+    : new WebSocket(url)
 }
 
 function historyStorageKey(uuid: string) {
@@ -249,6 +240,7 @@ export function ServerTerminal({
   const touchRef = useRef<TerminalTouchController | null>(null)
   const socketRef = useRef<WebSocket | null>(null)
   const linesRef = useRef<string[]>([])
+  const echoedInputsRef = useRef<string[]>([])
   const settingsRef = useRef(settings)
   const autoScrollRef = useRef(settings.autoScroll)
   const tRef = useRef(t)
@@ -281,6 +273,32 @@ export function ServerTerminal({
     [settings.themeMode, settings.background, settings.textColor, dark]
   )
 
+  const sendResize = useCallback(() => {
+    const term = termRef.current
+    const socket = socketRef.current
+    if (
+      !term ||
+      socket?.readyState !== WebSocket.OPEN ||
+      term.cols <= 0 ||
+      term.rows <= 0
+    ) {
+      return
+    }
+    const dims = settingsRef.current.wordWrap
+      ? { cols: term.cols, rows: term.rows }
+      : { cols: Math.max(term.cols, 500), rows: Math.max(term.rows, 40) }
+    try {
+      socket.send(
+        JSON.stringify({
+          event: "console:resize",
+          data: dims,
+        })
+      )
+    } catch {
+      // Ignore send failures; the connection state will update on close.
+    }
+  }, [])
+
   const fitTerminal = useCallback(() => {
     const term = termRef.current
     const fit = fitAddonRef.current
@@ -293,33 +311,59 @@ export function ServerTerminal({
     }
     try {
       fit.fit()
-      if (!settingsRef.current.wordWrap) {
-        const rows = term.rows
-        term.resize(2000, rows)
-      }
     } catch {
       // xterm may throw while being disposed; ignore transient layout errors.
     }
-    const socket = socketRef.current
-    if (socket?.readyState === WebSocket.OPEN) {
-      try {
-        socket.send(
-          JSON.stringify({
-            event: "console:resize",
-            data: { cols: term.cols, rows: term.rows },
-          })
-        )
-      } catch {
-        // Ignore send failures; the connection state will update on close.
-      }
-    }
   }, [])
 
-  const appendOutput = useCallback((incoming: string[]) => {
-    if (incoming.length === 0) {
-      return
+  const appendOutput = useCallback(
+    (incoming: string[]) => {
+      if (incoming.length === 0) {
+        return
+      }
+      const echoed = echoedInputsRef.current
+      const lines: string[] = []
+      for (const line of incoming) {
+        if (isConsoleEchoMatch(line, [...echoed, ...lines])) {
+          const index = echoed.findIndex((input) =>
+            isConsoleEchoExactMatch(input, line)
+          )
+          if (index >= 0) {
+            echoed.splice(index, 1)
+          }
+          continue
+        }
+        lines.push(line)
+      }
+      if (lines.length === 0) {
+        return
+      }
+      linesRef.current.push(...lines)
+      if (linesRef.current.length > MAX_LOG_LINES) {
+        linesRef.current.splice(0, linesRef.current.length - MAX_LOG_LINES)
+      }
+      setHasLogs(true)
+      const term = termRef.current
+      if (!term) {
+        return
+      }
+      for (const line of lines) {
+        term.writeln(line)
+      }
+      if (autoScrollRef.current) {
+        term.scrollToBottom()
+      }
+    },
+    []
+  )
+
+  const appendInputLine = useCallback((line: string) => {
+    const echoed = echoedInputsRef.current
+    echoed.push(line)
+    if (echoed.length > ECHO_HISTORY_LIMIT) {
+      echoed.splice(0, echoed.length - ECHO_HISTORY_LIMIT)
     }
-    linesRef.current.push(...incoming)
+    linesRef.current.push(`\x1b[2m> ${line}\x1b[0m`)
     if (linesRef.current.length > MAX_LOG_LINES) {
       linesRef.current.splice(0, linesRef.current.length - MAX_LOG_LINES)
     }
@@ -328,9 +372,7 @@ export function ServerTerminal({
     if (!term) {
       return
     }
-    for (const line of incoming) {
-      term.writeln(line)
-    }
+    term.writeln(`\x1b[2m> ${line}\x1b[0m`)
     if (autoScrollRef.current) {
       term.scrollToBottom()
     }
@@ -350,6 +392,18 @@ export function ServerTerminal({
       term.scrollToBottom()
     }
   }, [])
+
+  const scheduleResizeRetries = useCallback(() => {
+    sendResize()
+    const timers = RESIZE_RETRY_DELAYS.map((delay) =>
+      window.setTimeout(sendResize, delay)
+    )
+    return () => {
+      for (const timer of timers) {
+        window.clearTimeout(timer)
+      }
+    }
+  }, [sendResize])
 
   // Create the xterm instance once per server; settings/theme changes update it in place.
   useEffect(() => {
@@ -572,6 +626,8 @@ export function ServerTerminal({
     }
     let disposed = false
     let socket: WebSocket | null = null
+    let cancelResizeRetries: (() => void) | undefined
+    let refreshingToken = false
 
     const term = termRef.current
     linesRef.current = []
@@ -599,17 +655,46 @@ export function ServerTerminal({
         }
         socket = openSocket(uuid, data.token, data.consoleWsUrl)
         socketRef.current = socket
+        const isCurrent = () => !disposed && socketRef.current === socket
 
         socket.onopen = () => {
-          if (disposed) {
+          if (!isCurrent()) {
             return
           }
           setConnection("connected")
           fitTerminal()
+          cancelResizeRetries?.()
+          cancelResizeRetries = scheduleResizeRetries()
+          try {
+            socket?.send(JSON.stringify({ event: "request:logs" }))
+            socket?.send(JSON.stringify({ event: "request:stats" }))
+          } catch {
+            // The connection state will update on close.
+          }
+        }
+
+        const refreshToken = async () => {
+          if (refreshingToken || socket?.readyState !== WebSocket.OPEN) {
+            return
+          }
+          refreshingToken = true
+          try {
+            const refreshed = await serversApi.consoleToken(uuid)
+            if (!isCurrent() || socket?.readyState !== WebSocket.OPEN) {
+              return
+            }
+            socket.send(
+              JSON.stringify({ event: "auth", data: { token: refreshed.token } })
+            )
+          } catch {
+            // Let the socket close/error path surface the auth failure.
+          } finally {
+            refreshingToken = false
+          }
         }
 
         socket.onmessage = (event) => {
-          if (disposed) {
+          if (!isCurrent()) {
             return
           }
           try {
@@ -626,19 +711,59 @@ export function ServerTerminal({
                 : [message.data]
               const incoming: string[] = []
               for (const chunk of chunks) {
-                incoming.push(...normalizeLines(chunk))
+                incoming.push(...splitConsoleOutputLines(chunk))
               }
-              appendOutput(incoming)
+              if (message.event === "console:history") {
+                const diff = diffConsoleHistory(linesRef.current, incoming)
+                if (diff.action === "append") {
+                  appendOutput(diff.texts)
+                } else if (diff.action === "clear") {
+                  linesRef.current = []
+                  const term = termRef.current
+                  term?.clear()
+                  term?.write("\x1b[?25l")
+                } else if (diff.action === "replace") {
+                  const filtered: string[] = []
+                  const echoed = echoedInputsRef.current
+                  for (const line of incoming) {
+                    if (isConsoleEchoMatch(line, [...echoed, ...filtered])) {
+                      const index = echoed.findIndex((input) =>
+                        isConsoleEchoExactMatch(input, line)
+                      )
+                      if (index >= 0) {
+                        echoed.splice(index, 1)
+                      }
+                      continue
+                    }
+                    filtered.push(line)
+                  }
+                  linesRef.current = filtered.slice(-MAX_LOG_LINES)
+                  replayLogs()
+                }
+              } else {
+                appendOutput(incoming)
+              }
+            } else if (message.event === "token:expiring") {
+              void refreshToken()
+            } else if (message.event === "auth:refreshed") {
+              // The server accepted the refreshed token; keep the socket open.
+            } else if (message.event === "auth:error") {
+              writeStatusLine(tRef.current("server.console.connectionError"), 31)
+              socket?.close()
             } else if (message.event === "console:error") {
-              appendOutput([`\x1b[31m${lineText(message.data)}\x1b[0m`])
+              appendOutput(
+                splitConsoleOutputLines(message.data).map(
+                  (line) => `\x1b[31m${line}\x1b[0m`
+                )
+              )
             }
           } catch {
-            appendOutput(normalizeLines(String(event.data)))
+            appendOutput(splitConsoleOutputLines(String(event.data)))
           }
         }
 
         socket.onerror = () => {
-          if (disposed) {
+          if (!isCurrent()) {
             return
           }
           setConnection("error")
@@ -646,9 +771,11 @@ export function ServerTerminal({
         }
 
         socket.onclose = (event) => {
-          if (disposed) {
+          if (!isCurrent()) {
             return
           }
+          cancelResizeRetries?.()
+          cancelResizeRetries = undefined
           setConnection("disconnected")
           const reason = event.code
             ? ` (${event.code}${event.reason ? `: ${event.reason}` : ""})`
@@ -672,6 +799,7 @@ export function ServerTerminal({
 
     return () => {
       disposed = true
+      cancelResizeRetries?.()
       if (socket) {
         socket.close()
       }
@@ -679,11 +807,11 @@ export function ServerTerminal({
         socketRef.current = null
       }
     }
-  }, [uuid, attempt, appendOutput, fitTerminal])
+  }, [uuid, attempt, appendOutput, fitTerminal, replayLogs, scheduleResizeRetries])
 
   const canSend =
     connection === "connected" &&
-    (!status || ["running", "starting", "stopping"].includes(status))
+    (!status || ["running", "starting"].includes(status))
 
   function updateSettings(next: TerminalSettings) {
     settingsRef.current = next
@@ -742,10 +870,9 @@ export function ServerTerminal({
       })
       return
     }
-    socket.send(
-      JSON.stringify({ event: "console:input", data: { input: value } })
-    )
-    appendOutput([`\x1b[2m> ${value}\x1b[0m`])
+    const input = `${value.replace(/[\r\n]+$/u, "")}\n`
+    appendInputLine(value.replace(/[\r\n]+$/u, ""))
+    socket.send(JSON.stringify({ event: "console:input", data: { input } }))
     addHistory(value)
     setCommand("")
     setHistoryIndex(-1)
