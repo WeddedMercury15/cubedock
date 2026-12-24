@@ -2477,7 +2477,7 @@
         "noRows": "This table has no rows",
         "results": "Results",
         "resultsPlaceholder": "Run a statement to see results here",
-        "runHint": "Run (Ctrl/⌘ + Enter)",
+        "runHint": "Ctrl/⌘ + Enter",
         "noDatabaseSelected": "Select a database",
         "noDatabaseHint": "Pick a database in the object explorer to view connection details, tables, and run SQL.",
         "column": "Column",

@@ -1012,6 +1012,7 @@ export function ServerFilesPage() {
               />
             ) : entries.length === 0 ? (
               <EmptyState
+                className="h-full border-0"
                 title={query ? t("server.files.searchEmpty") : t("server.files.empty")}
               />
             ) : !isGrid ? (

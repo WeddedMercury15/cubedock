@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/empty"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/i18n"
+import { cn } from "@/lib/utils"
 
 export function LoadingState({ label }: { label?: string }) {
   const { t } = useI18n()
@@ -53,13 +54,15 @@ export function EmptyState({
   title,
   description,
   action,
+  className,
 }: {
   title: string
   description?: string
   action?: ReactNode
+  className?: string
 }) {
   return (
-    <Empty className="border">
+    <Empty className={cn("border", className)}>
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <InboxIcon />

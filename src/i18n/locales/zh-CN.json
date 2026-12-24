@@ -2477,7 +2477,7 @@
         "noRows": "该表暂无数据",
         "results": "结果",
         "resultsPlaceholder": "运行 SQL 后结果会显示在这里",
-        "runHint": "运行（Ctrl/⌘ + Enter）",
+        "runHint": "Ctrl/⌘ + Enter",
         "noDatabaseSelected": "选择一个数据库",
         "noDatabaseHint": "在左侧对象浏览器中点击数据库查看连接信息、数据表并执行 SQL。",
         "column": "列名",
