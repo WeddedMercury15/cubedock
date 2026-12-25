@@ -24,7 +24,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { useI18n } from "@/i18n"
 import { accountApi } from "@/lib/api/account"
-import { formatDate, formatMoney } from "@/lib/format"
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format"
+import { RECORD_PAGE_SIZE, RecordPagination } from "./record-pagination"
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -60,6 +61,39 @@ export function AccountReferralTab({ currency }: { currency: string }) {
     queryFn: accountApi.referralWithdrawals,
     retry: false,
   })
+  const [inviteePage, setInviteePage] = useState(1)
+  const [eventPage, setEventPage] = useState(1)
+  const [withdrawalPage, setWithdrawalPage] = useState(1)
+  const inviteeRows = invitees.data?.results ?? []
+  const eventRows = events.data?.results ?? []
+  const withdrawalRows = withdrawals.data?.results ?? []
+  const inviteePageCount = Math.max(
+    1,
+    Math.ceil(inviteeRows.length / RECORD_PAGE_SIZE)
+  )
+  const eventPageCount = Math.max(
+    1,
+    Math.ceil(eventRows.length / RECORD_PAGE_SIZE)
+  )
+  const withdrawalPageCount = Math.max(
+    1,
+    Math.ceil(withdrawalRows.length / RECORD_PAGE_SIZE)
+  )
+  const inviteeCurrentPage = Math.min(inviteePage, inviteePageCount)
+  const eventCurrentPage = Math.min(eventPage, eventPageCount)
+  const withdrawalCurrentPage = Math.min(withdrawalPage, withdrawalPageCount)
+  const inviteePageRows = inviteeRows.slice(
+    (inviteeCurrentPage - 1) * RECORD_PAGE_SIZE,
+    inviteeCurrentPage * RECORD_PAGE_SIZE
+  )
+  const eventPageRows = eventRows.slice(
+    (eventCurrentPage - 1) * RECORD_PAGE_SIZE,
+    eventCurrentPage * RECORD_PAGE_SIZE
+  )
+  const withdrawalPageRows = withdrawalRows.slice(
+    (withdrawalCurrentPage - 1) * RECORD_PAGE_SIZE,
+    withdrawalCurrentPage * RECORD_PAGE_SIZE
+  )
 
   const [codeOpen, setCodeOpen] = useState(false)
   const [codeValue, setCodeValue] = useState("")
@@ -352,40 +386,49 @@ export function AccountReferralTab({ currency }: { currency: string }) {
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("referral.inviteesTitle")}
                 </span>
-                {(invitees.data?.results ?? []).length === 0 ? (
+                {inviteeRows.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     {t("referral.emptyInvitees")}
                   </p>
                 ) : (
-                  (invitees.data?.results ?? []).map((invitee, index) => (
-                    <div
-                      key={invitee.id ?? index}
-                      className="flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="font-medium">
-                        {invitee.invitee || invitee.username || invitee.id}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {(invitee.registeredAt || invitee.createdAt) &&
-                          t("referral.registeredAt", {
-                            date: formatDate(
-                              invitee.registeredAt || invitee.createdAt
-                            ),
-                          })}
-                        {invitee.totalCommission !== undefined && (
-                          <>
-                            {" · "}
-                            {t("referral.contribution", {
-                              commission: formatMoney(
-                                invitee.totalCommission,
-                                currency
-                              ),
-                            })}
-                          </>
-                        )}
-                      </span>
+                  <>
+                    <div className="divide-y">
+                      {inviteePageRows.map((invitee, index) => (
+                        <div
+                          key={invitee.id ?? index}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                        >
+                          <span className="font-medium">
+                            {invitee.invitee || invitee.username || invitee.id}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {(invitee.registeredAt || invitee.createdAt) &&
+                              t("referral.registeredAt", {
+                                date: formatDate(
+                                  invitee.registeredAt || invitee.createdAt
+                                ),
+                              })}
+                            {invitee.totalCommission !== undefined && (
+                              <>
+                                {" · "}
+                                {t("referral.contribution", {
+                                  commission: formatMoney(
+                                    invitee.totalCommission,
+                                    currency
+                                  ),
+                                })}
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  ))
+                    <RecordPagination
+                      page={inviteeCurrentPage}
+                      totalPages={inviteePageCount}
+                      onPageChange={setInviteePage}
+                    />
+                  </>
                 )}
               </div>
 
@@ -393,46 +436,87 @@ export function AccountReferralTab({ currency }: { currency: string }) {
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("referral.eventsTitle")}
                 </span>
-                {(events.data?.results ?? []).length === 0 ? (
+                {eventRows.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     {t("referral.emptyEvents")}
                   </p>
                 ) : (
-                  (events.data?.results ?? []).map((event, index) => (
-                    <div
-                      key={event.id ?? index}
-                      className="flex items-center justify-between gap-3 text-xs"
-                    >
-                      <span className="text-muted-foreground">
-                        {event.createdAt ? formatDate(event.createdAt) : ""}
-                      </span>
-                      <span className="font-mono">
-                        {formatMoney(event.amount ?? 0, currency)}
-                      </span>
+                  <>
+                    <div className="divide-y">
+                      {eventPageRows.map((event, index) => {
+                        const incoming = !String(event.amount ?? "")
+                          .trim()
+                          .startsWith("-")
+                        return (
+                          <div
+                            key={event.id ?? index}
+                            className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                          >
+                            <div className="flex min-w-0 flex-col">
+                              <span className="font-medium">
+                                {t(
+                                  "account.transactionDescriptions.referralCommission"
+                                )}
+                              </span>
+                              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                                <span>
+                                  {event.createdAt
+                                    ? formatDateTime(event.createdAt)
+                                    : ""}
+                                </span>
+                                <span>·</span>
+                                <span>{t("account.promoBalance")}</span>
+                              </span>
+                            </div>
+                            <span
+                              className={
+                                incoming
+                                  ? "font-medium text-emerald-600 dark:text-emerald-400"
+                                  : "font-medium text-destructive"
+                              }
+                            >
+                              {incoming ? "+" : ""}
+                              {formatMoney(event.amount ?? 0, currency)}
+                            </span>
+                          </div>
+                        )
+                      })}
                     </div>
-                  ))
+                    <RecordPagination
+                      page={eventCurrentPage}
+                      totalPages={eventPageCount}
+                      onPageChange={setEventPage}
+                    />
+                  </>
                 )}
               </div>
 
-              {(withdrawals.data?.results ?? []).length > 0 && (
+              {withdrawalRows.length > 0 && (
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium text-muted-foreground">
                     {t("referral.withdrawalsTitle")}
                   </span>
-                  {(withdrawals.data?.results ?? []).map((item, index) => (
-                    <div
-                      key={String(item.id ?? index)}
-                      className="flex items-center justify-between gap-3 text-xs"
-                    >
-                      <span className="text-muted-foreground">
-                        {String(item.createdAt ?? "")}
-                      </span>
-                      <span className="font-mono">
-                        {formatMoney(Number(item.amount ?? 0), currency)}
-                      </span>
-                      <span>{String(item.status ?? "")}</span>
-                    </div>
-                  ))}
+                  <div className="divide-y">
+                    {withdrawalPageRows.map((item, index) => (
+                      <div
+                        key={String(item.id ?? index)}
+                        className="flex items-center justify-between gap-3 py-2 text-sm"
+                      >
+                        <span className="text-muted-foreground">
+                          {String(item.createdAt ?? "")}
+                        </span>
+                        <span className="font-mono">
+                          {formatMoney(Number(item.amount ?? 0), currency)}
+                        </span>
+                        <span>{String(item.status ?? "")}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <RecordPagination
+                    page={withdrawalCurrentPage}
+                    totalPages={withdrawalPageCount}
+                    onPageChange={setWithdrawalPage}
+                  />
                 </div>
               )}
             </>

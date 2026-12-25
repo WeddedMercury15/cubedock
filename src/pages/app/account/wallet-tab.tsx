@@ -60,6 +60,7 @@ import type {
   WalletTransaction,
 } from "@/lib/api/types"
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format"
+import { RECORD_PAGE_SIZE, RecordPagination } from "./record-pagination"
 
 type Direction = "all" | "in" | "out"
 
@@ -194,6 +195,17 @@ export function AccountWalletTab({ currency }: { currency: string }) {
     queryKey: ["account", "recharge-orders"],
     queryFn: () => billingApi.rechargeOrders({ limit: 20 }),
   })
+  const [orderPage, setOrderPage] = useState(1)
+  const orderRows = orders.data?.results ?? []
+  const orderPageCount = Math.max(
+    1,
+    Math.ceil(orderRows.length / RECORD_PAGE_SIZE)
+  )
+  const orderCurrentPage = Math.min(orderPage, orderPageCount)
+  const orderPageRows = orderRows.slice(
+    (orderCurrentPage - 1) * RECORD_PAGE_SIZE,
+    orderCurrentPage * RECORD_PAGE_SIZE
+  )
 
   const [error, setError] = useState("")
   const pendingOrders = (orders.data?.results ?? []).filter(
@@ -401,6 +413,7 @@ export function AccountWalletTab({ currency }: { currency: string }) {
   const [direction, setDirection] = useState<Direction>("all")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
+  const [txPage, setTxPage] = useState(1)
 
   const rows = wallet.data?.transactions ?? []
   const filtered = rows.filter((row) => {
@@ -422,6 +435,15 @@ export function AccountWalletTab({ currency }: { currency: string }) {
     }
     return true
   })
+  const txPageCount = Math.max(
+    1,
+    Math.ceil(filtered.length / RECORD_PAGE_SIZE)
+  )
+  const txCurrentPage = Math.min(txPage, txPageCount)
+  const txPageRows = filtered.slice(
+    (txCurrentPage - 1) * RECORD_PAGE_SIZE,
+    txCurrentPage * RECORD_PAGE_SIZE
+  )
 
   const dueItems: WalletDueInvoice[] = wallet.data?.dueInvoices?.items ?? []
   const dueCount = wallet.data?.dueInvoices?.count ?? 0
@@ -635,70 +657,77 @@ export function AccountWalletTab({ currency }: { currency: string }) {
           <CardTitle>{t("account.rechargeOrders")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {(orders.data?.results ?? []).length === 0 ? (
+          {orderRows.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t("account.emptyRechargeOrders")}
             </p>
           ) : (
-            <div className="divide-y">
-              {(orders.data?.results ?? []).map((order) => (
-                <div
-                  key={order.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-                >
-                  <div className="flex min-w-0 flex-col">
-                    <span className="font-medium">
-                      {formatMoney(
-                        order.amount ?? 0,
-                        order.currency ?? wallet.data?.currency ?? currency
+            <>
+              <div className="divide-y">
+                {orderPageRows.map((order) => (
+                  <div
+                    key={order.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                  >
+                    <div className="flex min-w-0 flex-col">
+                      <span className="font-medium">
+                        {formatMoney(
+                          order.amount ?? 0,
+                          order.currency ?? wallet.data?.currency ?? currency
+                        )}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {order.createdAt ? formatDateTime(order.createdAt) : ""}
+                        {order.number ? ` · ${order.number}` : ""}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        variant={
+                          order.status === "paid" ? "secondary" : "outline"
+                        }
+                      >
+                        {t(
+                          order.status === "paid"
+                            ? "account.rechargeStatus.paid"
+                            : order.status === "cancelled"
+                              ? "account.rechargeStatus.cancelled"
+                              : "account.rechargeStatus.pending"
+                        )}
+                      </Badge>
+                      {order.status === "pending" && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setAmount(String(order.amount ?? "50"))
+                              setActiveOrder(order)
+                              setRechargeOpen(true)
+                            }}
+                          >
+                            {t("account.payRecharge")}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={cancelOrder.isPending}
+                            onClick={() => cancelOrder.mutate(order.id)}
+                          >
+                            {t("common.cancel")}
+                          </Button>
+                        </>
                       )}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {order.createdAt ? formatDateTime(order.createdAt) : ""}
-                      {order.number ? ` · ${order.number}` : ""}
-                    </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        order.status === "paid" ? "secondary" : "outline"
-                      }
-                    >
-                      {t(
-                        order.status === "paid"
-                          ? "account.rechargeStatus.paid"
-                          : order.status === "cancelled"
-                            ? "account.rechargeStatus.cancelled"
-                            : "account.rechargeStatus.pending"
-                      )}
-                    </Badge>
-                    {order.status === "pending" && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setAmount(String(order.amount ?? "50"))
-                            setActiveOrder(order)
-                            setRechargeOpen(true)
-                          }}
-                        >
-                          {t("account.payRecharge")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={cancelOrder.isPending}
-                          onClick={() => cancelOrder.mutate(order.id)}
-                        >
-                          {t("common.cancel")}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+              <RecordPagination
+                page={orderCurrentPage}
+                totalPages={orderPageCount}
+                onPageChange={setOrderPage}
+              />
+            </>
           )}
         </CardContent>
       </Card>
@@ -722,7 +751,10 @@ export function AccountWalletTab({ currency }: { currency: string }) {
               <Select
                 items={typeItems}
                 value={type}
-                onValueChange={(value) => setType(value ?? "all")}
+                onValueChange={(value) => {
+                  setType(value ?? "all")
+                  setTxPage(1)
+                }}
               >
                 <SelectTrigger className="h-8 w-36">
                   <SelectValue />
@@ -747,9 +779,10 @@ export function AccountWalletTab({ currency }: { currency: string }) {
               <Select
                 items={directionItems}
                 value={direction}
-                onValueChange={(value) =>
+                onValueChange={(value) => {
                   setDirection((value ?? "all") as Direction)
-                }
+                  setTxPage(1)
+                }}
               >
                 <SelectTrigger className="h-8 w-36">
                   <SelectValue />
@@ -775,7 +808,10 @@ export function AccountWalletTab({ currency }: { currency: string }) {
               </span>
               <DatePicker
                 value={dateFrom}
-                onChange={setDateFrom}
+                onChange={(value) => {
+                  setDateFrom(value)
+                  setTxPage(1)
+                }}
                 placeholder={t("account.txFilterDateFrom")}
               />
             </div>
@@ -785,7 +821,10 @@ export function AccountWalletTab({ currency }: { currency: string }) {
               </span>
               <DatePicker
                 value={dateTo}
-                onChange={setDateTo}
+                onChange={(value) => {
+                  setDateTo(value)
+                  setTxPage(1)
+                }}
                 placeholder={t("account.txFilterDateTo")}
               />
             </div>
@@ -797,6 +836,7 @@ export function AccountWalletTab({ currency }: { currency: string }) {
                 setDirection("all")
                 setDateFrom("")
                 setDateTo("")
+                setTxPage(1)
               }}
             >
               {t("account.resetFilters")}
@@ -811,7 +851,7 @@ export function AccountWalletTab({ currency }: { currency: string }) {
             </p>
           ) : (
             <div className="divide-y">
-              {filtered.map((row) => {
+              {txPageRows.map((row) => {
                 const incoming = isIncoming(row)
                 const title =
                   transactionTitle(t, row) ||
@@ -874,6 +914,11 @@ export function AccountWalletTab({ currency }: { currency: string }) {
               })}
             </div>
           )}
+          <RecordPagination
+            page={txCurrentPage}
+            totalPages={txPageCount}
+            onPageChange={setTxPage}
+          />
         </CardContent>
       </Card>
 
