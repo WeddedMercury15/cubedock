@@ -938,6 +938,7 @@ export function ServerBackupsPage() {
         />
       ) : rows.length === 0 ? (
         <EmptyState
+          className="min-h-[360px]"
           title={filtersActive ? t("server.backups.emptyFiltered") : t("server.backups.empty")}
           description={
             filtersActive
