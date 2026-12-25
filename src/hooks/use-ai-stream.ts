@@ -39,7 +39,10 @@ const pick = (record: Record<string, unknown>, ...keys: string[]) => {
 }
 
 function aiSocketUrl(uuid: string, token: string, sessionId: string) {
-  if (API_BASE || window.location.origin === "https://cubedock.cn") {
+  const apiOrigin = API_BASE
+    ? new URL(API_BASE, window.location.origin).origin
+    : window.location.origin
+  if (apiOrigin === "https://cubedock.cn") {
     const url = new URL(
       `wss://console.cubedock.cn/server/${encodeURIComponent(uuid)}/api/ai/ws`
     )

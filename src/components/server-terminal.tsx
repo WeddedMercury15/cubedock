@@ -39,6 +39,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { useI18n } from "@/i18n"
+import { API_BASE } from "@/lib/api/client"
 import { serversApi } from "@/lib/api/servers"
 import {
   diffConsoleHistory,
@@ -72,7 +73,17 @@ const MIN_FONT_SIZE = 8
 const MAX_FONT_SIZE = 32
 const RESIZE_RETRY_DELAYS = [250, 900]
 
+function usesStableConsole() {
+  const apiOrigin = API_BASE
+    ? new URL(API_BASE, window.location.origin).origin
+    : window.location.origin
+  return apiOrigin === "https://cubedock.cn"
+}
+
 function socketUrl(uuid: string, token: string, consoleWsUrl?: string) {
+  if (usesStableConsole()) {
+    return `wss://console.cubedock.cn/server/${uuid}/api/console/ws`
+  }
   if (consoleWsUrl) {
     const url = new URL(consoleWsUrl, window.location.origin)
     url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
@@ -81,12 +92,8 @@ function socketUrl(uuid: string, token: string, consoleWsUrl?: string) {
     }
     return url.toString()
   }
-  if (window.location.origin === "https://cubedock.cn") {
-    return `wss://console.cubedock.cn/server/${uuid}/api/console/ws`
-  }
-
   const url = new URL(
-    consoleWsUrl || `/server/${uuid}/api/console/ws`,
+    `/server/${uuid}/api/console/ws`,
     window.location.origin
   )
   url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
@@ -96,7 +103,7 @@ function socketUrl(uuid: string, token: string, consoleWsUrl?: string) {
 
 function openSocket(uuid: string, token: string, consoleWsUrl?: string) {
   const url = socketUrl(uuid, token, consoleWsUrl)
-  return window.location.origin === "https://cubedock.cn" && !consoleWsUrl
+  return usesStableConsole()
     ? new WebSocket(url, ["np.console", `np.jwt.${token}`])
     : new WebSocket(url)
 }
