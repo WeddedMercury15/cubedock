@@ -54,7 +54,6 @@ import {
 } from "@/components/ui/popover"
 import {
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -405,7 +404,7 @@ export function ServerLayout() {
           </SidebarContent>
         }
         sidebarFooter={
-          <SidebarFooter>
+          <>
           {/* Expert mode: one nav-style button. Icon stays, label collapses with
               max-width/opacity like every other nav item; click opens a popover. */}
           <Popover>
@@ -447,6 +446,7 @@ export function ServerLayout() {
           </Popover>
 
           {/* Expanded only: address / copy feedback */}
+          {(address || copied) && (
           <div className="flex flex-col gap-2 group-data-[collapsible=icon]:hidden">
             {address && (
               <Button
@@ -469,7 +469,8 @@ export function ServerLayout() {
               </span>
             )}
           </div>
-          </SidebarFooter>
+          )}
+          </>
         }
         header={
           <>
