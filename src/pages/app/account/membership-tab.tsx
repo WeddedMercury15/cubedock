@@ -27,6 +27,7 @@ import type { MessageKey } from "@/i18n"
 import { accountApi } from "@/lib/api/account"
 import type { User } from "@/lib/api/types"
 import { formatDateTime, formatMoney } from "@/lib/format"
+import { RecordPagination, RECORD_PAGE_SIZE } from "./record-pagination"
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -48,6 +49,7 @@ export function AccountMembershipTab({ user }: { user: User }) {
   const [redeemOpen, setRedeemOpen] = useState(false)
   const [redeemPoints, setRedeemPoints] = useState("")
   const [notice, setNotice] = useState("")
+  const [ledgerPage, setLedgerPage] = useState(1)
 
   const redeemRatio = membership.data?.redeemPointsPerYuan || 100
   const pointsBalance = membership.data?.profile?.pointsBalance ?? 0
@@ -75,6 +77,13 @@ export function AccountMembershipTab({ user }: { user: User }) {
   })
 
   const currency = user.currency ?? "CNY"
+  const ledger = membership.data?.ledger ?? []
+  const ledgerTotalPages = Math.ceil(ledger.length / RECORD_PAGE_SIZE)
+  const currentLedgerPage = Math.min(ledgerPage, Math.max(1, ledgerTotalPages))
+  const pagedLedger = ledger.slice(
+    (currentLedgerPage - 1) * RECORD_PAGE_SIZE,
+    currentLedgerPage * RECORD_PAGE_SIZE
+  )
 
   return (
     <Card>
@@ -228,15 +237,14 @@ export function AccountMembershipTab({ user }: { user: User }) {
               <span className="text-sm font-medium">
                 {t("membership.ledgerTitle")}
               </span>
-              {(membership.data.ledger ?? []).length === 0 ? (
+              {ledger.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {t("membership.ledgerEmpty")}
                 </p>
               ) : (
-                <div className="divide-y">
-                  {(membership.data.ledger ?? [])
-                    .slice(0, 8)
-                    .map((entry) => {
+                <>
+                  <div className="divide-y">
+                    {pagedLedger.map((entry) => {
                       const amount = entry.amount ?? entry.points ?? 0
                       const incoming = amount >= 0
                       const typeLabel = t(
@@ -274,7 +282,13 @@ export function AccountMembershipTab({ user }: { user: User }) {
                         </div>
                       )
                     })}
-                </div>
+                  </div>
+                  <RecordPagination
+                    page={currentLedgerPage}
+                    totalPages={ledgerTotalPages}
+                    onPageChange={setLedgerPage}
+                  />
+                </>
               )}
             </div>
           </>
