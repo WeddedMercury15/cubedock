@@ -606,7 +606,7 @@ export function ServerAiPage() {
         }),
         type: "success",
       })
-      void navigate({ to: "/support" })
+      void navigate({ to: "/support", search: { tab: "tickets" } })
     },
     onError: (cause) =>
       toast.add({
@@ -648,7 +648,7 @@ export function ServerAiPage() {
         }),
         type: "success",
       })
-      void navigate({ to: "/support" })
+      void navigate({ to: "/support", search: { tab: "tickets" } })
     },
     onError: (cause) =>
       toast.add({

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
   BookOpenIcon,
@@ -66,7 +66,10 @@ const STATUS_CLASS: Record<string, string> = {
 export function SupportPage() {
   const { t, language } = useI18n()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const search = useSearch({ strict: false }) as { tab?: string }
   const [tab, setTab] = useState("help")
+  const activeTab = search.tab === "tickets" ? "tickets" : tab
   const [articleSlug, setArticleSlug] = useState("")
   const [selectedTicket, setSelectedTicket] = useState<string>("")
   const [composeOpen, setComposeOpen] = useState(false)
@@ -92,7 +95,7 @@ export function SupportPage() {
   const tickets = useQuery({
     queryKey: ["support", "tickets"],
     queryFn: () => supportApi.list({ limit: 100 }),
-    enabled: tab === "tickets",
+    enabled: activeTab === "tickets",
   })
 
   const groups = useMemo(() => {
@@ -142,7 +145,17 @@ export function SupportPage() {
         <p className="text-sm text-muted-foreground">{t("support.subtitle")}</p>
       </div>
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value ?? "help")}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          setTab(value ?? "help")
+          void navigate({
+            to: "/support",
+            search: value === "tickets" ? { tab: "tickets" } : {},
+            replace: true,
+          })
+        }}
+      >
         <TabsList>
           <TabsTrigger value="help">{t("support.helpTab")}</TabsTrigger>
           <TabsTrigger value="tickets">{t("support.ticketsTab")}</TabsTrigger>
