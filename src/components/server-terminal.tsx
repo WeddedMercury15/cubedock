@@ -12,9 +12,7 @@ import { FitAddon } from "@xterm/addon-fit"
 import { Terminal } from "@xterm/xterm"
 import {
   ArrowDownToLineIcon,
-  ChevronRightIcon,
   CopyIcon,
-  HistoryIcon,
   MaximizeIcon,
   MinimizeIcon,
   RotateCwIcon,
@@ -27,15 +25,10 @@ import {
 
 import { cn } from "cn"
 
+import { ConsoleQuickCommands } from "@/components/console-quick-commands"
 import { TerminalSettingsDialog } from "@/components/terminal-settings-dialog"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { useI18n } from "@/i18n"
@@ -215,9 +208,11 @@ function TerminalActionButton({
 export function ServerTerminal({
   uuid,
   status,
+  gameSlug,
 }: {
   uuid: string
   status?: string
+  gameSlug?: string
 }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
@@ -232,7 +227,6 @@ export function ServerTerminal({
     uuid ? readHistory(uuid) : []
   )
   const [historyIndex, setHistoryIndex] = useState(-1)
-  const [historyOpen, setHistoryOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [hasLogs, setHasLogs] = useState(false)
@@ -881,10 +875,9 @@ export function ServerTerminal({
     })
   }
 
-  function sendCommand() {
-    const value = command
+  function sendCommandValue(value: string, clearInput = false) {
     if (!value.trim()) {
-      return
+      return false
     }
     if (connection !== "connected" || !canSend) {
       toast.add({
@@ -896,7 +889,7 @@ export function ServerTerminal({
         ),
         type: "error",
       })
-      return
+      return false
     }
     const socket = socketRef.current
     if (!socket || socket.readyState !== WebSocket.OPEN) {
@@ -905,16 +898,38 @@ export function ServerTerminal({
         description: t("server.console.notConnected"),
         type: "error",
       })
-      return
+      return false
     }
-    const input = `${value.replace(/[\r\n]+$/u, "")}\n`
-    appendInputLine(value.replace(/[\r\n]+$/u, ""))
+    const normalized = value.replace(/[\r\n]+$/u, "")
+    const input = `${normalized}\n`
+    appendInputLine(normalized)
     socket.send(JSON.stringify({ event: "console:input", data: { input } }))
     addHistory(value)
-    setCommand("")
     setHistoryIndex(-1)
     draftRef.current = ""
-    inputRef.current?.focus()
+    if (clearInput) {
+      setCommand("")
+      inputRef.current?.focus()
+    }
+    return true
+  }
+
+  function sendCommand() {
+    sendCommandValue(command, true)
+  }
+
+  function fillCommand(value: string) {
+    setCommand(value)
+    setHistoryIndex(-1)
+    draftRef.current = ""
+    requestAnimationFrame(() => {
+      const input = inputRef.current
+      if (!input) {
+        return
+      }
+      input.focus()
+      input.setSelectionRange(value.length, value.length)
+    })
   }
 
   function handleHistoryUp() {
@@ -1123,16 +1138,18 @@ export function ServerTerminal({
               </span>
             )}
             {connection !== "connecting" && connection !== "connected" && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={reconnect}
                 title={t("server.console.reconnect")}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors hover:bg-black/5"
+                className="gap-1 rounded-md px-2 py-1 text-xs"
                 style={{ color: themeStyles.textSecondary }}
               >
                 <RotateCwIcon className="size-3.5" />
                 {t("server.console.disconnected")}
-              </button>
+              </Button>
             )}
             <div
               className="ml-1 flex items-center gap-0.5"
@@ -1205,13 +1222,17 @@ export function ServerTerminal({
           className="flex flex-none items-center gap-2 border-t p-3"
           style={{ borderColor: themeStyles.borderColor }}
         >
-          <TerminalActionButton
-            label={t("server.console.commandHistory")}
-            color={themeStyles.textSecondary}
-            onClick={() => setHistoryOpen(true)}
-          >
-            <HistoryIcon />
-          </TerminalActionButton>
+          <ConsoleQuickCommands
+            gameSlug={gameSlug}
+            canSend={canSend}
+            triggerColor={themeStyles.textSecondary}
+            history={history}
+            historyLabel={t("server.console.commandHistory")}
+            historyEmptyLabel={t("server.console.historyEmpty")}
+            useCommandLabel={t("server.console.useCommand")}
+            onExecute={sendCommandValue}
+            onFill={fillCommand}
+          />
           <div
             className="flex min-w-0 flex-1 items-center rounded-lg border px-3 py-2 transition-shadow focus-within:ring-2 focus-within:ring-primary/20"
             style={{
@@ -1219,7 +1240,7 @@ export function ServerTerminal({
               borderColor: themeStyles.borderColor,
             }}
           >
-            <input
+            <Input
               ref={inputRef}
               value={command}
               onChange={(event) => setCommand(event.target.value)}
@@ -1229,7 +1250,7 @@ export function ServerTerminal({
               autoCorrect="off"
               autoCapitalize="off"
               spellCheck={false}
-              className="m-0 w-full min-w-0 flex-1 appearance-none border-none bg-transparent p-0 font-mono text-sm outline-none placeholder:opacity-40 focus:border-transparent focus:ring-0"
+              className="m-0 h-auto w-full min-w-0 flex-1 appearance-none border-none bg-transparent p-0 font-mono text-sm outline-none placeholder:opacity-40 focus-visible:border-transparent focus-visible:ring-0"
               style={{ color: themeStyles.textColor }}
             />
           </div>
@@ -1284,56 +1305,6 @@ export function ServerTerminal({
           </Button>
         </div>
       )}
-
-      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t("server.console.commandHistory")}</DialogTitle>
-          </DialogHeader>
-          <div className="max-h-[60vh] overflow-y-auto">
-            {history.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 py-10 text-center text-muted-foreground">
-                <HistoryIcon className="size-10 opacity-30" />
-                <p className="text-sm">{t("server.console.historyEmpty")}</p>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-1">
-                {[...history].reverse().map((item, index) => (
-                  <button
-                    key={`${item}-${index}`}
-                    type="button"
-                    onClick={() => {
-                      setCommand(item)
-                      setHistoryIndex(-1)
-                      draftRef.current = ""
-                      setHistoryOpen(false)
-                      inputRef.current?.focus()
-                    }}
-                    className="group flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted"
-                  >
-                    <span className="min-w-0 flex-1 truncate font-mono text-sm">
-                      {item}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1 text-xs text-primary opacity-0 transition-opacity group-hover:opacity-100">
-                      {t("server.console.useCommand")}
-                      <ChevronRightIcon className="size-3.5" />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setHistoryOpen(false)}
-            >
-              {t("common.close")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <TerminalSettingsDialog
         open={settingsOpen}

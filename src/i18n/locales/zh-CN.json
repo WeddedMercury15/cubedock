@@ -1574,7 +1574,186 @@
       "notConnected": "控制台尚未连接，无法发送命令",
       "notRunning": "服务器未运行，无法发送命令",
       "downloadFailed": "下载失败",
-      "connectionError": "控制台连接出错"
+      "connectionError": "控制台连接出错",
+      "quickCommands": {
+        "title": "指令",
+        "shortTitle": "指令",
+        "hint": "",
+        "count": "",
+        "searchPlaceholder": "搜索",
+        "searchEmpty": "无匹配",
+        "empty": "暂无指令",
+        "noParams": "",
+        "paramsIncomplete": "请填写必填项",
+        "optionalSuffix": "",
+        "fillOnly": "填入",
+        "execute": "发送",
+        "filled": "",
+        "sent": "",
+        "cannotSend": "当前无法发送",
+        "preview": "",
+        "riskConfirm": "",
+        "riskDestructive": "",
+        "riskInstant": "",
+        "destructiveNotice": "",
+        "confirmDanger": "",
+        "confirmDestructive": "",
+        "groups": {
+          "chat": "聊天",
+          "players": "玩家",
+          "moderation": "权限",
+          "world": "世界",
+          "items": "物品",
+          "rules": "规则",
+          "server": "服务器"
+        },
+        "params": {
+          "player": "玩家",
+          "message": "内容",
+          "reason": "原因",
+          "text": "目标",
+          "item": "物品",
+          "amount": "数量",
+          "seconds": "秒",
+          "xpAmount": "经验",
+          "x": "X",
+          "y": "Y",
+          "z": "Z",
+          "prefab": "预制体",
+          "days": "天数",
+          "state": "状态",
+          "mode": "模式",
+          "time": "时间",
+          "weather": "天气",
+          "difficulty": "难度",
+          "save": "存档"
+        },
+        "choices": {
+          "on": "开",
+          "off": "关",
+          "query": "查询",
+          "survival": "生存",
+          "creative": "创造",
+          "adventure": "冒险",
+          "spectator": "旁观",
+          "day": "白天",
+          "noon": "中午",
+          "night": "夜晚",
+          "midnight": "午夜",
+          "clear": "晴",
+          "rain": "雨",
+          "thunder": "雷暴",
+          "peaceful": "和平",
+          "easy": "简单",
+          "normal": "普通",
+          "hard": "困难",
+          "saveThenStop": "存档后关闭",
+          "stopNoSave": "直接关闭"
+        },
+        "paramPlaceholders": {
+          "player": "玩家名",
+          "message": "消息",
+          "reason": "可选",
+          "text": "名称或 IP",
+          "item": "minecraft:diamond",
+          "amount": "1",
+          "seconds": "600",
+          "xpAmount": "100",
+          "x": "0",
+          "y": "64",
+          "z": "0",
+          "prefab": "cutgrass",
+          "days": "1"
+        },
+        "actions": {
+          "broadcast": "全服公告",
+          "broadcastDesc": "向所有在线玩家发送一条消息",
+          "tell": "私聊玩家",
+          "tellDesc": "向指定玩家发送私聊消息",
+          "listPlayers": "在线玩家",
+          "listPlayersDesc": "列出当前在线玩家",
+          "op": "给予 OP",
+          "opDesc": "将玩家设为管理员（操作员）",
+          "deop": "撤销 OP",
+          "deopDesc": "取消玩家的管理员权限",
+          "kick": "踢出玩家",
+          "kickDesc": "将指定玩家踢下线",
+          "killPlayer": "击杀玩家",
+          "killPlayerDesc": "立即击杀指定玩家（会掉落物品）",
+          "ban": "封禁玩家",
+          "banDesc": "禁止玩家再次加入",
+          "unban": "解封玩家",
+          "unbanDesc": "解除封禁，允许再次加入",
+          "banIp": "封禁 IP",
+          "banIpDesc": "按 IP 地址封禁（Java）",
+          "pardonIp": "解封 IP",
+          "pardonIpDesc": "解除 IP 封禁（Java）",
+          "banlist": "查看封禁列表",
+          "whitelistList": "查看白名单",
+          "whitelistToggle": "白名单开关",
+          "whitelistAdd": "白名单添加",
+          "whitelistAddDesc": "将玩家加入白名单 / 允许列表",
+          "whitelistRemove": "白名单移除",
+          "whitelistRemoveDesc": "从白名单中移除玩家",
+          "whitelistReload": "重载白名单",
+          "whitelistReloadDesc": "从磁盘重新加载白名单文件",
+          "gamemode": "游戏模式",
+          "tpCoords": "传送到坐标",
+          "tpCoordsDesc": "将玩家传送到指定 XYZ",
+          "tpToPlayer": "传送到玩家",
+          "tpToPlayerDesc": "将玩家传送到另一名玩家处（目标名填在文本框）",
+          "godmode": "上帝模式",
+          "godmodeDesc": "切换饥荒上帝模式（无伤）",
+          "supergodmode": "超级上帝模式",
+          "supergodmodeDesc": "饥荒超级上帝模式（更强）",
+          "save": "保存世界",
+          "saveDesc": "立即保存当前世界",
+          "saveAutosave": "自动保存",
+          "timeSet": "设置时间",
+          "weatherSet": "设置天气",
+          "difficultySet": "设置难度",
+          "seed": "查看种子",
+          "seedDesc": "在控制台输出世界种子",
+          "regenerate": "重置世界",
+          "regenerateDesc": "重新生成世界（饥荒；丢失当前进度）",
+          "dstReset": "重置集群",
+          "dstResetDesc": "饥荒 c_reset()，危险操作",
+          "rollback": "回档",
+          "rollbackDesc": "饥荒按存档回退（天数可选）",
+          "give": "给予物品",
+          "giveDesc": "给玩家指定物品与数量",
+          "clearInventory": "清空背包",
+          "clearInventoryDesc": "清空玩家全部物品",
+          "clearItem": "清除指定物品",
+          "clearItemDesc": "从玩家背包移除某物品",
+          "xpAdd": "增加经验",
+          "xpAddDesc": "给玩家增加经验点数",
+          "xpSetLevels": "设置经验等级",
+          "xpSetLevelsDesc": "将玩家经验等级设为指定值（Java）",
+          "effectClear": "清除药水效果",
+          "effectClearDesc": "移除玩家身上全部状态效果",
+          "effectNightVision": "夜视",
+          "effectSpeed": "速度",
+          "dstGive": "给予（饥荒）",
+          "dstGiveDesc": "c_give 预制体到背包",
+          "dstSpawn": "生成（饥荒）",
+          "dstSpawnDesc": "在附近生成预制体实体",
+          "keepInventory": "死亡不掉落",
+          "mobGriefing": "生物破坏",
+          "doFireTick": "火焰蔓延",
+          "doDaylightCycle": "昼夜循环",
+          "doWeatherCycle": "天气循环",
+          "pvp": "PvP",
+          "showCoordinates": "显示坐标",
+          "reload": "重载数据包",
+          "reloadDesc": "reload 数据包/函数（非重启服务器）",
+          "forgeTps": "Forge TPS",
+          "forgeTpsDesc": "查看 Forge 性能（非 Forge 会提示未知命令）",
+          "sparkTps": "Spark TPS",
+          "sparkTpsDesc": "若安装了 spark 插件/模组",
+          "shutdown": "关闭服务器"
+        }
+      }
     },
     "files": {
       "title": "文件管理",
@@ -2458,7 +2637,10 @@
         "expand": "展开",
         "collapse": "收起"
       },
-      "statusBar": { "connected": "已连接", "databases": "数据库 {count} / {max}" },
+      "statusBar": {
+        "connected": "已连接",
+        "databases": "数据库 {count} / {max}"
+      },
       "workbench": {
         "title": "数据管理",
         "back": "返回",
@@ -2603,7 +2785,10 @@
         "submitAdd": "添加",
         "submitEdit": "保存"
       },
-      "grid": { "edit": "编辑", "deleteRow": "删除" },
+      "grid": {
+        "edit": "编辑",
+        "deleteRow": "删除"
+      },
       "ai": {
         "placeholder": "用一句话描述你想查询或修改的内容，让 AI 帮你写 SQL",
         "generate": "生成 SQL",
@@ -2857,15 +3042,15 @@
       "deleteSession": "删除会话",
       "deleteTitle": "删除 AI 会话",
       "deleteDescription": "删除后该会话记录无法恢复，已执行的服务器操作不会撤销。",
-      "deleted": "会话已删除"
-      ,"modelLabel": "模型档位"
-      ,"connected": "已连接"
-      ,"idle": "就绪"
-      ,"enterFullscreen": "进入全屏"
-      ,"exitFullscreen": "退出全屏"
-      ,"hideSessions": "收起会话列表"
-      ,"showSessions": "展开会话列表"
-      ,"sessionMenu": {
+      "deleted": "会话已删除",
+      "modelLabel": "模型档位",
+      "connected": "已连接",
+      "idle": "就绪",
+      "enterFullscreen": "进入全屏",
+      "exitFullscreen": "退出全屏",
+      "hideSessions": "收起会话列表",
+      "showSessions": "展开会话列表",
+      "sessionMenu": {
         "rename": "重命名",
         "renameTitle": "重命名会话",
         "renamePlaceholder": "输入会话名称",
@@ -2885,36 +3070,45 @@
         "copyFailed": "复制失败",
         "deleted": "会话已删除",
         "deleteFailed": "删除会话失败"
-      }
-      ,"status": {
+      },
+      "status": {
         "thinking": "AI 正在思考…",
         "workingOn": "正在执行 {action}…"
-      }
-      ,"tiers": {
-        "standard": { "label": "强力", "description": "能力最强（消耗 ×25），复杂任务首选" },
-        "pro": { "label": "均衡", "description": "效果与消耗均衡（消耗 ×5）" },
-        "fast": { "label": "快速", "description": "响应快、消耗最省（消耗 ×1），默认推荐" }
-      }
-      ,"question": {
+      },
+      "tiers": {
+        "standard": {
+          "label": "强力",
+          "description": "能力最强（消耗 ×25），复杂任务首选"
+        },
+        "pro": {
+          "label": "均衡",
+          "description": "效果与消耗均衡（消耗 ×5）"
+        },
+        "fast": {
+          "label": "快速",
+          "description": "响应快、消耗最省（消耗 ×1），默认推荐"
+        }
+      },
+      "question": {
         "customPlaceholder": "或输入你自己的想法…",
         "send": "发送",
         "sendFailed": "发送回答失败"
-      }
-      ,"permission": {
+      },
+      "permission": {
         "title": "AI 请求执行以下操作",
         "patterns": "作用范围",
         "allowOnce": "仅允许本次",
         "allowAlways": "始终允许",
         "reject": "拒绝",
         "sendFailed": "发送决策失败"
-      }
-      ,"toolStatus": {
+      },
+      "toolStatus": {
         "pending": "准备中",
         "running": "执行中",
         "completed": "已完成",
         "error": "未完成"
-      }
-      ,"toolNames": {
+      },
+      "toolNames": {
         "server_status": "查看服务器状态",
         "console_read": "查看控制台日志",
         "console_send": "发送控制台命令",
@@ -2957,17 +3151,17 @@
         "backup_create": "创建备份",
         "vnc_status": "检查画面服务状态",
         "ask_user": "向你提问"
-      }
-      ,"toolDetail": {
+      },
+      "toolDetail": {
         "input": "输入",
         "output": "输出",
         "error": "错误"
-      }
-      ,"undo": {
+      },
+      "undo": {
         "headerButton": "撤销助手改动",
         "headerHint": "把服务器回档到本次对话开始之前（会重启服务器）"
-      }
-      ,"composer": {
+      },
+      "composer": {
         "attach": "添加附件",
         "record": "语音输入",
         "recording": "录音中，点击结束",
@@ -2980,8 +3174,8 @@
         "voiceFailed": "语音转写失败",
         "voiceNoSpeech": "未识别到语音",
         "attachHint": "附件将上传到服务器当前会话目录，供 AI 读取"
-      }
-      ,"rollbackModal": {
+      },
+      "rollbackModal": {
         "title": "回滚 AI 会话",
         "warning": "这会把服务器回档到本次 AI 会话开始前的回档点。当前服务器文件可能被替换，如果以后还需要它们，请先创建备份。",
         "aiSession": "AI 会话",
@@ -2993,14 +3187,14 @@
         "reasonTooLong": "回滚原因需在 255 个字符以内。",
         "cancel": "取消",
         "rollbackSession": "回滚会话"
-      }
-      ,"sessionStatus": {
+      },
+      "sessionStatus": {
         "active": "进行中",
         "completed": "已结束",
         "failed": "失败",
         "rolled_back": "已回滚"
-      }
-      ,"quota": {
+      },
+      "quota": {
         "title": "账户 AI 额度",
         "percent": "剩余 {percent}%",
         "remaining": "剩余 {remaining}",
@@ -3008,13 +3202,13 @@
         "monthlyRemaining": "本月额度 {remaining}",
         "permanent": "永久余额 {remaining}",
         "exhausted": "额度已用尽"
-      }
-      ,"lowBalance": {
+      },
+      "lowBalance": {
         "low": "AI 额度偏低（约剩 {remaining}），建议及时加购",
         "critical": "AI 额度即将用尽（约剩 {remaining}），建议尽快加购",
         "empty": "AI 额度已用尽，加购后即可继续对话"
-      }
-      ,"topup": {
+      },
+      "topup": {
         "title": "购买 AI 额度",
         "subtitle": "账户通用额度，购买后立即到账，永久有效，不限服务器。",
         "buy": "钱包支付",
@@ -3029,8 +3223,8 @@
         "price": "{price} 元",
         "trialTag": "新人专享",
         "trialNote": "每个账号限购一次"
-      }
-      ,"escalate": {
+      },
+      "escalate": {
         "button": "转人工",
         "title": "转人工 / 提交工单",
         "confirm": "发送工单",

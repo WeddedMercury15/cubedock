@@ -21,7 +21,12 @@ export function ServerConsolePage() {
         </p>
       </div>
       {uuid && (
-        <ServerTerminal key={uuid} uuid={uuid} status={server.data?.status} />
+        <ServerTerminal
+          key={uuid}
+          uuid={uuid}
+          status={server.data?.status}
+          gameSlug={server.data?.gameSlug}
+        />
       )}
     </div>
   )

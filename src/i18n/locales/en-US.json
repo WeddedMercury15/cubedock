@@ -1574,7 +1574,186 @@
       "notConnected": "The console is not connected; command not sent",
       "notRunning": "The server is not running; command not sent",
       "downloadFailed": "Download failed",
-      "connectionError": "Console connection error"
+      "connectionError": "Console connection error",
+      "quickCommands": {
+        "title": "Commands",
+        "shortTitle": "Commands",
+        "hint": "",
+        "count": "",
+        "searchPlaceholder": "Search",
+        "searchEmpty": "No matches",
+        "empty": "No commands",
+        "noParams": "",
+        "paramsIncomplete": "Required fields missing",
+        "optionalSuffix": "",
+        "fillOnly": "Fill",
+        "execute": "Send",
+        "filled": "",
+        "sent": "",
+        "cannotSend": "Cannot send now",
+        "preview": "",
+        "riskConfirm": "",
+        "riskDestructive": "",
+        "riskInstant": "",
+        "destructiveNotice": "",
+        "confirmDanger": "",
+        "confirmDestructive": "",
+        "groups": {
+          "chat": "Chat",
+          "players": "Players",
+          "moderation": "Access",
+          "world": "World",
+          "items": "Items",
+          "rules": "Rules",
+          "server": "Server"
+        },
+        "params": {
+          "player": "Player",
+          "message": "Message",
+          "reason": "Reason",
+          "text": "Target",
+          "item": "Item",
+          "amount": "Amount",
+          "seconds": "Seconds",
+          "xpAmount": "XP",
+          "x": "X",
+          "y": "Y",
+          "z": "Z",
+          "prefab": "Prefab",
+          "days": "Days",
+          "state": "State",
+          "mode": "Mode",
+          "time": "Time",
+          "weather": "Weather",
+          "difficulty": "Difficulty",
+          "save": "Save"
+        },
+        "choices": {
+          "on": "On",
+          "off": "Off",
+          "query": "Query",
+          "survival": "Survival",
+          "creative": "Creative",
+          "adventure": "Adventure",
+          "spectator": "Spectator",
+          "day": "Day",
+          "noon": "Noon",
+          "night": "Night",
+          "midnight": "Midnight",
+          "clear": "Clear",
+          "rain": "Rain",
+          "thunder": "Thunder",
+          "peaceful": "Peaceful",
+          "easy": "Easy",
+          "normal": "Normal",
+          "hard": "Hard",
+          "saveThenStop": "Save then stop",
+          "stopNoSave": "Stop without saving"
+        },
+        "paramPlaceholders": {
+          "player": "Player name",
+          "message": "Message",
+          "reason": "Optional",
+          "text": "Name or IP",
+          "item": "minecraft:diamond",
+          "amount": "1",
+          "seconds": "600",
+          "xpAmount": "100",
+          "x": "0",
+          "y": "64",
+          "z": "0",
+          "prefab": "cutgrass",
+          "days": "1"
+        },
+        "actions": {
+          "broadcast": "Broadcast",
+          "broadcastDesc": "Send a message to all online players",
+          "tell": "Private message",
+          "tellDesc": "Whisper a message to one player",
+          "listPlayers": "List players",
+          "listPlayersDesc": "Show who is currently online",
+          "op": "Grant OP",
+          "opDesc": "Make a player an operator",
+          "deop": "Revoke OP",
+          "deopDesc": "Remove operator privileges",
+          "kick": "Kick player",
+          "kickDesc": "Disconnect a player",
+          "killPlayer": "Kill player",
+          "killPlayerDesc": "Instantly kill a player (items drop)",
+          "ban": "Ban player",
+          "banDesc": "Prevent the player from rejoining",
+          "unban": "Unban player",
+          "unbanDesc": "Allow the player to join again",
+          "banIp": "Ban IP",
+          "banIpDesc": "Ban by IP address (Java)",
+          "pardonIp": "Pardon IP",
+          "pardonIpDesc": "Unban an IP address (Java)",
+          "banlist": "List bans",
+          "whitelistList": "List whitelist",
+          "whitelistToggle": "Whitelist on/off",
+          "whitelistAdd": "Add to whitelist",
+          "whitelistAddDesc": "Add a player to the allow list",
+          "whitelistRemove": "Remove from whitelist",
+          "whitelistRemoveDesc": "Remove a player from the allow list",
+          "whitelistReload": "Reload whitelist",
+          "whitelistReloadDesc": "Reload the whitelist file from disk",
+          "gamemode": "Game mode",
+          "tpCoords": "Teleport to coordinates",
+          "tpCoordsDesc": "Teleport a player to XYZ",
+          "tpToPlayer": "Teleport to player",
+          "tpToPlayerDesc": "Teleport one player to another (destination in text field)",
+          "godmode": "God mode",
+          "godmodeDesc": "Toggle DST god mode",
+          "supergodmode": "Super god mode",
+          "supergodmodeDesc": "DST super god mode",
+          "save": "Save world",
+          "saveDesc": "Save the world immediately",
+          "saveAutosave": "Auto-save",
+          "timeSet": "Set time",
+          "weatherSet": "Set weather",
+          "difficultySet": "Set difficulty",
+          "seed": "Show seed",
+          "seedDesc": "Print the world seed to the console",
+          "regenerate": "Regenerate world",
+          "regenerateDesc": "Regenerate the DST world (destroys current progress)",
+          "dstReset": "Reset cluster",
+          "dstResetDesc": "DST c_reset() — destructive",
+          "rollback": "Rollback",
+          "rollbackDesc": "DST save rollback (days optional)",
+          "give": "Give item",
+          "giveDesc": "Give an item and amount to a player",
+          "clearInventory": "Clear inventory",
+          "clearInventoryDesc": "Remove all items from a player",
+          "clearItem": "Clear specific item",
+          "clearItemDesc": "Remove one item type from a player",
+          "xpAdd": "Add XP",
+          "xpAddDesc": "Add experience points to a player",
+          "xpSetLevels": "Set XP levels",
+          "xpSetLevelsDesc": "Set experience level (Java)",
+          "effectClear": "Clear effects",
+          "effectClearDesc": "Remove all status effects",
+          "effectNightVision": "Night vision",
+          "effectSpeed": "Speed",
+          "dstGive": "Give (DST)",
+          "dstGiveDesc": "c_give a prefab into inventory",
+          "dstSpawn": "Spawn (DST)",
+          "dstSpawnDesc": "Spawn a prefab entity nearby",
+          "keepInventory": "Keep inventory",
+          "mobGriefing": "Mob griefing",
+          "doFireTick": "Fire spread",
+          "doDaylightCycle": "Daylight cycle",
+          "doWeatherCycle": "Weather cycle",
+          "pvp": "PvP",
+          "showCoordinates": "Show coordinates",
+          "reload": "Reload datapacks",
+          "reloadDesc": "reload datapacks/functions (not a full restart)",
+          "forgeTps": "Forge TPS",
+          "forgeTpsDesc": "Forge performance (unknown command if not Forge)",
+          "sparkTps": "Spark TPS",
+          "sparkTpsDesc": "If the spark plugin/mod is installed",
+          "shutdown": "Shut down"
+        }
+      }
     },
     "files": {
       "title": "Files",
@@ -2458,7 +2637,10 @@
         "expand": "Expand",
         "collapse": "Collapse"
       },
-      "statusBar": { "connected": "Connected", "databases": "Databases {count} / {max}" },
+      "statusBar": {
+        "connected": "Connected",
+        "databases": "Databases {count} / {max}"
+      },
       "workbench": {
         "title": "Data manager",
         "back": "Back",
@@ -2603,7 +2785,10 @@
         "submitAdd": "Add",
         "submitEdit": "Save"
       },
-      "grid": { "edit": "Edit", "deleteRow": "Delete" },
+      "grid": {
+        "edit": "Edit",
+        "deleteRow": "Delete"
+      },
       "ai": {
         "placeholder": "Describe what you want to query or change and let AI write the SQL",
         "generate": "Generate SQL",
@@ -2857,15 +3042,15 @@
       "deleteSession": "Delete session",
       "deleteTitle": "Delete AI session",
       "deleteDescription": "The session history will be permanently removed. Server changes are not reverted.",
-      "deleted": "Session deleted"
-      ,"modelLabel": "Model tier"
-      ,"connected": "connected"
-      ,"idle": "ready"
-      ,"enterFullscreen": "Enter fullscreen"
-      ,"exitFullscreen": "Exit fullscreen"
-      ,"hideSessions": "Hide sessions"
-      ,"showSessions": "Show sessions"
-      ,"sessionMenu": {
+      "deleted": "Session deleted",
+      "modelLabel": "Model tier",
+      "connected": "connected",
+      "idle": "ready",
+      "enterFullscreen": "Enter fullscreen",
+      "exitFullscreen": "Exit fullscreen",
+      "hideSessions": "Hide sessions",
+      "showSessions": "Show sessions",
+      "sessionMenu": {
         "rename": "Rename",
         "renameTitle": "Rename session",
         "renamePlaceholder": "Enter a session name",
@@ -2885,36 +3070,45 @@
         "copyFailed": "Failed to copy",
         "deleted": "Session deleted",
         "deleteFailed": "Failed to delete session"
-      }
-      ,"status": {
+      },
+      "status": {
         "thinking": "AI is thinking…",
         "workingOn": "Working on {action}…"
-      }
-      ,"tiers": {
-        "standard": { "label": "Standard", "description": "Best quality (costs ×25), for harder tasks" },
-        "pro": { "label": "Pro", "description": "Balanced quality and cost (×5)" },
-        "fast": { "label": "Fast", "description": "Fastest and cheapest (×1), default for everyday use" }
-      }
-      ,"question": {
+      },
+      "tiers": {
+        "standard": {
+          "label": "Standard",
+          "description": "Best quality (costs ×25), for harder tasks"
+        },
+        "pro": {
+          "label": "Pro",
+          "description": "Balanced quality and cost (×5)"
+        },
+        "fast": {
+          "label": "Fast",
+          "description": "Fastest and cheapest (×1), default for everyday use"
+        }
+      },
+      "question": {
         "customPlaceholder": "Or type your own idea…",
         "send": "Send",
         "sendFailed": "Failed to send answer"
-      }
-      ,"permission": {
+      },
+      "permission": {
         "title": "AI is requesting to perform an action",
         "patterns": "Applies to",
         "allowOnce": "Allow once",
         "allowAlways": "Always allow",
         "reject": "Reject",
         "sendFailed": "Failed to send decision"
-      }
-      ,"toolStatus": {
+      },
+      "toolStatus": {
         "pending": "preparing",
         "running": "running",
         "completed": "done",
         "error": "incomplete"
-      }
-      ,"toolNames": {
+      },
+      "toolNames": {
         "server_status": "Check server status",
         "console_read": "Read console logs",
         "console_send": "Send a console command",
@@ -2957,17 +3151,17 @@
         "backup_create": "Create a backup",
         "vnc_status": "Check screen service status",
         "ask_user": "Ask you a question"
-      }
-      ,"toolDetail": {
+      },
+      "toolDetail": {
         "input": "Input",
         "output": "Output",
         "error": "Error"
-      }
-      ,"undo": {
+      },
+      "undo": {
         "headerButton": "Undo assistant changes",
         "headerHint": "Roll the server back to before this chat started (restarts the server)"
-      }
-      ,"composer": {
+      },
+      "composer": {
         "attach": "Add attachment",
         "record": "Voice input",
         "recording": "Recording, click to stop",
@@ -2980,8 +3174,8 @@
         "voiceFailed": "Voice transcription failed",
         "voiceNoSpeech": "No speech detected",
         "attachHint": "Files are uploaded to the current session directory for the AI to read"
-      }
-      ,"rollbackModal": {
+      },
+      "rollbackModal": {
         "title": "Rollback AI session",
         "warning": "This rolls the server back to the restore point taken before this AI session. Current server files may be replaced, so create a backup first if you might need them later.",
         "aiSession": "AI session",
@@ -2993,14 +3187,14 @@
         "reasonTooLong": "Rollback reason must stay within 255 characters.",
         "cancel": "Cancel",
         "rollbackSession": "Rollback session"
-      }
-      ,"sessionStatus": {
+      },
+      "sessionStatus": {
         "active": "active",
         "completed": "finished",
         "failed": "failed",
         "rolled_back": "rolled back"
-      }
-      ,"quota": {
+      },
+      "quota": {
         "title": "Account AI balance",
         "percent": "{percent}% left",
         "remaining": "{remaining} left",
@@ -3008,13 +3202,13 @@
         "monthlyRemaining": "Monthly {remaining}",
         "permanent": "Permanent {remaining}",
         "exhausted": "Balance exhausted"
-      }
-      ,"lowBalance": {
+      },
+      "lowBalance": {
         "low": "AI balance is low (about {remaining} left) — consider topping up",
         "critical": "AI balance is nearly exhausted (about {remaining} left) — top up soon",
         "empty": "AI balance exhausted — top up to keep chatting"
-      }
-      ,"topup": {
+      },
+      "topup": {
         "title": "Buy AI credits",
         "subtitle": "Account-wide balance. Credits apply immediately, never expire, and work on every server.",
         "buy": "Pay with wallet",
@@ -3029,8 +3223,8 @@
         "price": "{price}",
         "trialTag": "New-user exclusive",
         "trialNote": "One per account"
-      }
-      ,"escalate": {
+      },
+      "escalate": {
         "button": "Talk to a human",
         "title": "Talk to a human",
         "confirm": "Send ticket",
