@@ -29,7 +29,7 @@ import { useServer } from "@/hooks/use-server"
 import { useI18n } from "@/i18n"
 import { serversApi } from "@/lib/api/servers"
 import type { MetricPoint } from "@/lib/api/types"
-import { formatBytes, formatRate } from "@/lib/format"
+import { formatBytes } from "@/lib/format"
 
 const RANGES = [
   { key: "1h", hours: 1 },
@@ -143,7 +143,10 @@ function baseOption(
       type: "value",
       min: 0,
       max,
-      axisLabel: AXIS_LABEL,
+      axisLabel: {
+        ...AXIS_LABEL,
+        formatter: (value: number) => valueFormatter(value),
+      },
       splitLine: { lineStyle: { color: "rgba(148,163,184,0.18)" } },
     },
     series,
@@ -237,7 +240,7 @@ export function ServerMetricsPage() {
     }
     const cpuOption = baseOption(
       cpuSeries,
-      (value) => `${value.toFixed(1)}%`,
+      (value) => `${Number(value.toFixed(1))}%`,
       hours,
       100
     )
@@ -307,7 +310,7 @@ export function ServerMetricsPage() {
     }
     const ioOption = baseOption(
       ioSeries,
-      (value) => formatRate(value),
+      (value) => formatBytes(value),
       hours
     )
 
@@ -341,7 +344,7 @@ export function ServerMetricsPage() {
     }
     const bandwidthOption = baseOption(
       bandwidthSeries,
-      (value) => formatRate(value),
+      (value) => formatBytes(value),
       hours
     )
 

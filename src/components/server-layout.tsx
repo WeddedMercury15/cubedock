@@ -24,6 +24,7 @@ import {
   LineChartIcon,
   MonitorIcon,
   NetworkIcon,
+  PowerIcon,
   PlayIcon,
   PuzzleIcon,
   RotateCwIcon,
@@ -191,7 +192,12 @@ export function ServerLayout() {
   }
 
   const server = query.data
+  const canStart =
+    server.status !== "running" &&
+    server.status !== "starting" &&
+    server.status !== "stopping"
   const isRunning = server.status === "running"
+  const canKill = isRunning || server.status === "starting" || server.status === "stopping"
   const address = server.address || server.primaryAddress
 
   const items = [
@@ -489,24 +495,53 @@ export function ServerLayout() {
             >
               <MonitorIcon />
             </Button>
-            <Button
-              size="sm"
-              variant={isRunning ? "outline" : "default"}
-              disabled={power.isPending}
-              onClick={() => power.mutate(isRunning ? "stop" : "start")}
-            >
-              {isRunning ? <SquareIcon /> : <PlayIcon />}
-              {isRunning ? t("server.power.stop") : t("server.power.start")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("server.power.restart")}
-              disabled={power.isPending}
-              onClick={() => power.mutate("restart")}
-            >
-              <RotateCwIcon />
-            </Button>
+            {canStart && (
+              <Button
+                size="sm"
+                variant="default"
+                className="bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 focus-visible:border-amber-500/40 focus-visible:ring-amber-500/20 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:focus-visible:ring-amber-500/40"
+                disabled={power.isPending}
+                onClick={() => power.mutate("start")}
+              >
+                <PlayIcon />
+                {t("server.power.start")}
+              </Button>
+            )}
+            {isRunning && (
+              <>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 focus-visible:border-amber-500/40 focus-visible:ring-amber-500/20 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:focus-visible:ring-amber-500/40"
+                  disabled={power.isPending}
+                  onClick={() => power.mutate("stop")}
+                >
+                  <SquareIcon />
+                  {t("server.power.stop")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 focus-visible:border-blue-500/40 focus-visible:ring-blue-500/20 dark:bg-blue-500/20 dark:hover:bg-blue-500/30 dark:focus-visible:ring-blue-500/40"
+                  disabled={power.isPending}
+                  onClick={() => power.mutate("restart")}
+                >
+                  <RotateCwIcon />
+                  {t("server.power.restart")}
+                </Button>
+              </>
+            )}
+            {canKill && (
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={power.isPending}
+                onClick={() => power.mutate("kill")}
+              >
+                <PowerIcon />
+                {t("server.power.kill")}
+              </Button>
+            )}
           </>
         }
       />

@@ -7,7 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { FitAddon } from "@xterm/addon-fit"
 import { Terminal } from "@xterm/xterm"
 import {
@@ -220,6 +220,7 @@ export function ServerTerminal({
   status?: string
 }) {
   const { t } = useI18n()
+  const queryClient = useQueryClient()
   const dark = useDocumentDark()
   const [settings, setSettings] = useState<TerminalSettings>(() =>
     loadTerminalSettings()
@@ -763,6 +764,27 @@ export function ServerTerminal({
                   (line) => `\x1b[31m${line}\x1b[0m`
                 )
               )
+            } else if (message.event === "server:status") {
+              const rawStatus =
+                message.data && typeof message.data === "object"
+                  ? (message.data as { state?: unknown; status?: unknown }).state ??
+                    (message.data as { status?: unknown }).status
+                  : message.data
+              const status =
+                typeof rawStatus === "string" ? rawStatus.toLowerCase() : ""
+              const mapped =
+                ["stopped", "exited", "dead"].includes(status)
+                  ? "stopped"
+                  : status === "failed"
+                    ? "error"
+                    : status
+              if (mapped) {
+                queryClient.setQueryData<{ status?: string }>(
+                  ["server", uuid],
+                  (current) =>
+                    current ? { ...current, status: mapped } : current
+                )
+              }
             }
           } catch {
             appendOutput(splitConsoleOutputLines(String(event.data)))
@@ -814,7 +836,15 @@ export function ServerTerminal({
         socketRef.current = null
       }
     }
-  }, [uuid, attempt, appendOutput, fitTerminal, replayLogs, scheduleResizeRetries])
+  }, [
+    uuid,
+    attempt,
+    appendOutput,
+    fitTerminal,
+    replayLogs,
+    scheduleResizeRetries,
+    queryClient,
+  ])
 
   const canSend =
     connection === "connected" &&
