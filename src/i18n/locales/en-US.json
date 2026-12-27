@@ -3238,7 +3238,7 @@
         "confirm": "Send ticket",
         "success": "Ticket {number} submitted. We'll follow up with you shortly.",
         "failed": "We couldn't submit the ticket. Please try again.",
-        "hint": "Please briefly describe what happened and how we can help. Typing \"talk to a human\" also opens this form.",
+        "hint": "Please briefly describe what happened and how we can help. A little more detail helps us follow up faster. Typing \"talk to a human\" also opens this form.",
         "requestLabel": "What can we help with?",
         "requestPlaceholder": "e.g. I'd like BlueMap's web map turned off. After the assistant tried, the plugin still seems to load — could you fully disable it and check that the server is healthy?",
         "minHint": "Please write at least {min} characters so we can understand",

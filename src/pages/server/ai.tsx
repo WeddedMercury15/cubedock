@@ -45,6 +45,14 @@ import remarkGfm from "remark-gfm"
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/page-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Button } from "@/components/ui/button"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
@@ -129,6 +137,148 @@ import { useServer } from "@/hooks/use-server"
 const ESCALATE_PATTERN =
   /^(转人工|人工客服|人工|找人工|联系客服|talk\s*to\s*a\s*human|human\s*support|escalate(\s+to\s+human)?|support\s*ticket)\s*[!！.。]*$/i
 const ESCALATE_MIN_CHARS = 30
+const ESCALATE_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
+const ESCALATE_IMAGE_MAX_SIZE = 2 * 1024 * 1024
+
+function imageFromTransfer(
+  items: DataTransferItemList | null | undefined
+): File | null {
+  if (!items) return null
+  for (const item of Array.from(items)) {
+    if (item.kind === "file" && item.type.startsWith("image/")) {
+      const file = item.getAsFile()
+      if (file) return file
+    }
+  }
+  return null
+}
+
+function EscalationImageAttach({
+  file,
+  onChange,
+  disabled = false,
+  children,
+}: {
+  file: File | null
+  onChange: (file: File | null) => void
+  disabled?: boolean
+  children: ReactNode
+}) {
+  const { t } = useI18n()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file])
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview)
+    }
+  }, [preview])
+
+  function accept(picked: File) {
+    if (disabled) return
+    if (!ESCALATE_IMAGE_TYPES.includes(picked.type.toLowerCase())) {
+      toast.add({ title: t("support.imageInvalidType"), type: "error" })
+      return
+    }
+    if (picked.size > ESCALATE_IMAGE_MAX_SIZE) {
+      toast.add({ title: t("support.imageTooLarge"), type: "error" })
+      return
+    }
+    onChange(picked)
+  }
+
+  return (
+    <div
+      className={cn(
+        "relative w-full rounded-lg transition-colors",
+        file && "pt-12",
+        dragging && "bg-[#4080ff14] shadow-[inset_0_0_0_1px_#4080ff73]"
+      )}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) {
+          event.preventDefault()
+          setDragging(true)
+        }
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => {
+        const dropped =
+          imageFromTransfer(event.dataTransfer.items) ||
+          event.dataTransfer.files?.[0] ||
+          null
+        setDragging(false)
+        if (dropped) {
+          event.preventDefault()
+          accept(dropped)
+        }
+      }}
+      onPaste={(event) => {
+        const pasted = imageFromTransfer(event.clipboardData?.items)
+        if (pasted) {
+          event.preventDefault()
+          accept(pasted)
+        }
+      }}
+    >
+      {children}
+      {file && (
+        <div className="absolute inset-x-0 top-0 z-10">
+          <Attachment
+            size="sm"
+            className="w-full"
+            data-testid="ai-escalate-attachment"
+          >
+            {preview && (
+              <AttachmentMedia variant="image">
+                <img src={preview} alt="" />
+              </AttachmentMedia>
+            )}
+            <AttachmentContent>
+              <AttachmentTitle>{file.name}</AttachmentTitle>
+            </AttachmentContent>
+            <AttachmentActions>
+              <AttachmentAction
+                type="button"
+                aria-label={t("support.imageRemove")}
+                data-testid="ai-escalate-attachment-remove"
+                disabled={disabled}
+                onClick={() => onChange(null)}
+              >
+                <XIcon />
+              </AttachmentAction>
+            </AttachmentActions>
+          </Attachment>
+        </div>
+      )}
+      <div className="mt-1 flex items-center gap-2">
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ESCALATE_IMAGE_TYPES.join(",")}
+          className="hidden"
+          data-testid="ai-escalate-image-input"
+          onChange={(event) => {
+            const picked = event.target.files?.[0]
+            event.target.value = ""
+            if (picked) accept(picked)
+          }}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          data-testid="ai-escalate-image-btn"
+          onClick={() => inputRef.current?.click()}
+        >
+          <ImageIcon />
+          {t("support.imageAttach")}
+        </Button>
+      </div>
+    </div>
+  )
+}
 const ESCALATION_CONFIRM_MIN_CHARS = 8
 const ROLLBACK_OLD_HOURS = 24
 const ROLLBACK_REASON_MAX = 255
@@ -363,6 +513,8 @@ export function ServerAiPage() {
   const [rollbackNameConfirm, setRollbackNameConfirm] = useState("")
   const [escalateOpen, setEscalateOpen] = useState(false)
   const [escalateText, setEscalateText] = useState("")
+  const [escalateImage, setEscalateImage] = useState<File | null>(null)
+  const [escalateError, setEscalateError] = useState("")
   const [escalationReason, setEscalationReason] = useState("")
   const [questionAnswer, setQuestionAnswer] = useState("")
   const [fullscreen, setFullscreen] = useState(false)
@@ -497,7 +649,13 @@ export function ServerAiPage() {
   })
 
   const sendEscalation = useMutation({
-    mutationFn: async (reason: string) => {
+    mutationFn: async ({
+      reason,
+      image,
+    }: {
+      reason: string
+      image: File | null
+    }) => {
       const short = reason.slice(0, 60)
       const recent = list
         .filter((m) => m.role && typeof m.text === "string" && m.text.trim())
@@ -532,11 +690,13 @@ export function ServerAiPage() {
           recentMessages: recent,
         },
       }
-      return supportApi.create(payload as Parameters<typeof supportApi.create>[0])
+      return supportApi.create(
+        payload as Parameters<typeof supportApi.create>[0],
+        image
+      )
     },
     onSuccess: (ticket) => {
-      setEscalateOpen(false)
-      setEscalateText("")
+      closeEscalate()
       toast.add({
         title: t("server.ai.escalate.success", {
           number: ticket?.number ?? ticket?.id ?? "",
@@ -546,11 +706,11 @@ export function ServerAiPage() {
       void navigate({ to: "/support", search: { tab: "tickets" } })
     },
     onError: (cause) =>
-      toast.add({
-        title:
-          cause instanceof Error ? cause.message : t("server.ai.escalate.failed"),
-        type: "error",
-      }),
+      setEscalateError(
+        cause instanceof Error
+          ? cause.message
+          : t("server.ai.escalate.failed")
+      ),
   })
 
   const escalation = useQuery({
@@ -1149,8 +1309,20 @@ export function ServerAiPage() {
         )
       setEscalateText(String(lastUser?.text ?? "").slice(0, 2000))
     }
+    setEscalateImage(null)
+    setEscalateError("")
     setEscalateOpen(true)
   }
+
+  function closeEscalate() {
+    setEscalateOpen(false)
+    setEscalateImage(null)
+    setEscalateError("")
+    setEscalateText("")
+  }
+
+  const escalateCharCount = [...escalateText.trim()].length
+  const escalateRemaining = Math.max(0, ESCALATE_MIN_CHARS - escalateCharCount)
 
   return (
     <div
@@ -2295,43 +2467,94 @@ export function ServerAiPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={escalateOpen} onOpenChange={setEscalateOpen}>
-        <DialogContent>
+      <Dialog
+        open={escalateOpen}
+        onOpenChange={(open) => {
+          if (open) setEscalateOpen(true)
+          else closeEscalate()
+        }}
+      >
+        <DialogContent
+          className="sm:max-w-[480px]"
+          data-testid="ai-escalate-modal"
+        >
           <DialogHeader>
             <DialogTitle>{t("server.ai.escalate.title")}</DialogTitle>
-            <DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2.5">
+            <DialogDescription className="text-[13px] leading-[1.55]">
               {t("server.ai.escalate.hint")}
             </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-2">
-            <Textarea
-              value={escalateText}
-              rows={5}
-              placeholder={t("server.ai.escalate.requestPlaceholder")}
-              onChange={(event) => setEscalateText(event.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("server.ai.escalate.minHint", { min: ESCALATE_MIN_CHARS })}
-            </p>
-            <p className="text-xs text-muted-foreground">
+            {escalateError && (
+              <Alert variant="destructive" data-testid="ai-escalate-error">
+                <AlertDescription>{escalateError}</AlertDescription>
+              </Alert>
+            )}
+            <label
+              htmlFor="ai-escalate-body"
+              className="text-[13px] font-semibold"
+            >
               {t("server.ai.escalate.requestLabel")}
+            </label>
+            <EscalationImageAttach
+              file={escalateImage}
+              onChange={setEscalateImage}
+              disabled={sendEscalation.isPending}
+            >
+              <div className="relative">
+                <Textarea
+                  id="ai-escalate-body"
+                  data-testid="ai-escalate-body"
+                  value={escalateText}
+                  rows={7}
+                  maxLength={2000}
+                  className="h-[196px] min-h-[196px] resize-none pb-8"
+                  placeholder={t("server.ai.escalate.requestPlaceholder")}
+                  onChange={(event) => setEscalateText(event.target.value)}
+                />
+                <span className="pointer-events-none absolute right-2.5 bottom-2 text-xs text-muted-foreground tabular-nums">
+                  {escalateText.length} / 2000
+                </span>
+              </div>
+            </EscalationImageAttach>
+            <p
+              data-testid="ai-escalate-count"
+              className={cn(
+                "text-xs leading-[1.4]",
+                escalateCharCount >= ESCALATE_MIN_CHARS
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-muted-foreground"
+              )}
+            >
+              {escalateCharCount >= ESCALATE_MIN_CHARS
+                ? t("support.requestReady", { count: escalateCharCount })
+                : t("support.requestMinHint", {
+                    remaining: escalateRemaining,
+                    min: ESCALATE_MIN_CHARS,
+                  })}
             </p>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEscalateOpen(false)}>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={closeEscalate}>
               {t("common.cancel")}
             </Button>
             <Button
+              data-testid="ai-escalate-submit"
               disabled={
-                escalateText.trim().length < ESCALATE_MIN_CHARS ||
+                escalateCharCount < ESCALATE_MIN_CHARS ||
                 sendEscalation.isPending
               }
-              onClick={() => sendEscalation.mutate(escalateText.trim())}
+              onClick={() =>
+                sendEscalation.mutate({
+                  reason: escalateText.trim(),
+                  image: escalateImage,
+                })
+              }
             >
               {sendEscalation.isPending && <Spinner />}
               {t("server.ai.escalate.confirm")}
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
