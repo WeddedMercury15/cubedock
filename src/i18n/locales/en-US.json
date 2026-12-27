@@ -1558,6 +1558,7 @@
         "cpuUsage": "CPU Usage",
         "memoryUsage": "Memory Usage",
         "networkTraffic": "Network Traffic",
+        "gb": "GB",
         "collapse": "Collapse Metrics",
         "expand": "Expand Metrics"
       },

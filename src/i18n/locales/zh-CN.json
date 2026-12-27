@@ -1558,6 +1558,7 @@
         "cpuUsage": "CPU 使用量",
         "memoryUsage": "内存使用量",
         "networkTraffic": "网络流量",
+        "gb": "GB",
         "collapse": "收起运行数据",
         "expand": "展开运行数据"
       },

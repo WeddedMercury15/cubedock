@@ -9,7 +9,6 @@ import { useNavigate, useParams } from "@tanstack/react-router"
 import {
   ArrowUpIcon,
   BotIcon,
-  CheckIcon,
   ChevronDownIcon,
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -65,7 +64,11 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -89,11 +92,6 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
 import { Progress } from "@/components/ui/progress"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -361,7 +359,6 @@ export function ServerAiPage() {
   const [error, setError] = useState<string | null>(null)
   const [removingSession, setRemovingSession] = useState(false)
   const [rollbackOpen, setRollbackOpen] = useState(false)
-  const [tierOpen, setTierOpen] = useState(false)
   const [rollbackReason, setRollbackReason] = useState("")
   const [rollbackNameConfirm, setRollbackNameConfirm] = useState("")
   const [escalateOpen, setEscalateOpen] = useState(false)
@@ -1449,52 +1446,6 @@ export function ServerAiPage() {
           {usage.data && (
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center gap-3">
-                {tierItems.length > 0 && (
-                  <Popover open={tierOpen} onOpenChange={setTierOpen}>
-                    <PopoverTrigger
-                      render={
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="shrink-0 gap-1.5 px-2.5"
-                          aria-label={t("server.ai.modelLabel")}
-                        >
-                          {tierItems.find(
-                            (item) => item.value === selectedTierAlias
-                          )?.label ?? t("server.ai.modelLabel")}
-                          <ChevronDownIcon className="size-3.5 text-muted-foreground" />
-                        </Button>
-                      }
-                    />
-                    <PopoverContent align="start" className="w-80 gap-0.5 p-1.5">
-                      {tierItems.map((item) => (
-                        <button
-                          key={item.value}
-                          type="button"
-                          className="flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-accent"
-                          onClick={() => {
-                            setTierOpen(false)
-                            if (item.value !== selectedTierAlias) {
-                              updateTier.mutate(item.value)
-                            }
-                          }}
-                        >
-                          <span className="flex w-full items-center justify-between font-medium">
-                            {item.label}
-                            {item.value === selectedTierAlias && (
-                              <CheckIcon className="size-4" />
-                            )}
-                          </span>
-                          {item.description && (
-                            <span className="text-xs whitespace-nowrap text-muted-foreground">
-                              {item.description}
-                            </span>
-                          )}
-                        </button>
-                      ))}
-                    </PopoverContent>
-                  </Popover>
-                )}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <Progress value={quotaPercent} />
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
@@ -2092,11 +2043,69 @@ export function ServerAiPage() {
                     <MicIcon />
                   )}
                 </InputGroupButton>
+                {tierItems.length > 0 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <InputGroupButton
+                          size="sm"
+                          variant="outline"
+                          className="ml-auto gap-1.5"
+                          aria-label={t("server.ai.modelLabel")}
+                        />
+                      }
+                    >
+                      {tierItems.find(
+                        (item) => item.value === selectedTierAlias
+                      )?.label ?? t("server.ai.modelLabel")}
+                      <ChevronDownIcon data-icon="inline-end" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-80">
+                      <DropdownMenuGroup>
+                        <DropdownMenuLabel>
+                          {t("server.ai.modelLabel")}
+                        </DropdownMenuLabel>
+                        <DropdownMenuRadioGroup
+                          value={selectedTierAlias}
+                          onValueChange={(value) => {
+                            if (
+                              typeof value === "string" &&
+                              value !== selectedTierAlias
+                            ) {
+                              updateTier.mutate(value)
+                            }
+                          }}
+                        >
+                          {tierItems.map((item) => (
+                            <DropdownMenuRadioItem
+                              key={item.value}
+                              value={item.value}
+                              closeOnClick
+                              className="items-start py-1.5"
+                            >
+                              <span className="flex min-w-0 flex-col">
+                                <span>{item.label}</span>
+                                {item.description && (
+                                  <span className="text-xs text-muted-foreground">
+                                    {item.description}
+                                  </span>
+                                )}
+                              </span>
+                            </DropdownMenuRadioItem>
+                          ))}
+                        </DropdownMenuRadioGroup>
+                      </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
                 <InputGroupButton
                   type="submit"
                   size="icon-sm"
                   variant="default"
-                  className="ml-auto rounded-full"
+                  className={cn(
+                    "rounded-full",
+                    tierItems.length === 0 && "ml-auto"
+                  )}
                   aria-label={t("server.ai.send")}
                   disabled={
                     (!input.trim() &&
