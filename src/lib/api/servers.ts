@@ -79,7 +79,7 @@ export const serversApi = {
         mc_version: query.mcVersion,
       },
     }),
-  list: (query?: { query?: string; status?: string }) =>
+  list: (query?: { q?: string; status?: string }) =>
     api.get<ServerListResponse>("/api/client/servers/", { query }),
   get: (uuid: string) =>
     api.get<ServerDetail>(`/api/client/servers/${encodeURIComponent(uuid)}/`),

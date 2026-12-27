@@ -1554,6 +1554,13 @@
       "exitFullscreen": "Exit fullscreen",
       "settings": "Terminal settings",
       "settingsDescription": "Adjust the terminal's look and display behavior.",
+      "dashboard": {
+        "cpuUsage": "CPU Usage",
+        "memoryUsage": "Memory Usage",
+        "networkTraffic": "Network Traffic",
+        "collapse": "Collapse Metrics",
+        "expand": "Expand Metrics"
+      },
       "commandHistory": "Command history",
       "historyEmpty": "No command history yet",
       "useCommand": "Use command",

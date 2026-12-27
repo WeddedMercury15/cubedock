@@ -86,7 +86,7 @@ export function ServersPage() {
     queryKey: ["servers", deferredSearch, status],
     queryFn: () =>
       serversApi.list({
-        query: deferredSearch.trim() || undefined,
+        q: deferredSearch.trim() || undefined,
         status: status === "all" ? undefined : status,
       }),
   })

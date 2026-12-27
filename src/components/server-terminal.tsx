@@ -25,6 +25,7 @@ import {
 
 import { cn } from "cn"
 
+import { ConsoleDashboard } from "@/components/console-dashboard"
 import { ConsoleQuickCommands } from "@/components/console-quick-commands"
 import { TerminalSettingsDialog } from "@/components/terminal-settings-dialog"
 import { Button } from "@/components/ui/button"
@@ -32,6 +33,7 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { useI18n } from "@/i18n"
+import { useServer } from "@/hooks/use-server"
 import { API_BASE } from "@/lib/api/client"
 import { serversApi } from "@/lib/api/servers"
 import {
@@ -65,6 +67,37 @@ const MAX_LOG_LINES = 1_000
 const MIN_FONT_SIZE = 8
 const MAX_FONT_SIZE = 32
 const RESIZE_RETRY_DELAYS = [250, 900]
+
+type LiveStats = {
+  cpuPercent?: number
+  memoryRss?: number
+  memoryLimit?: number
+  networkRxBytes?: number
+  networkTxBytes?: number
+}
+
+function parseLiveStats(data: unknown): LiveStats | null {
+  if (!data || typeof data !== "object") {
+    return null
+  }
+  const raw = data as Record<string, unknown>
+  const num = (...keys: string[]) => {
+    for (const key of keys) {
+      const value = raw[key]
+      if (typeof value === "number" && Number.isFinite(value)) {
+        return value
+      }
+    }
+    return undefined
+  }
+  return {
+    cpuPercent: num("cpuPercent", "cpu_absolute", "cpu"),
+    memoryRss: num("memoryRss", "memory_bytes"),
+    memoryLimit: num("memoryLimit", "memoryLimitBytes", "memory_bytes_max"),
+    networkRxBytes: num("networkRxBytes", "network_rx_bytes", "rxBytes"),
+    networkTxBytes: num("networkTxBytes", "network_tx_bytes", "txBytes"),
+  }
+}
 
 function usesStableConsole() {
   const apiOrigin = API_BASE
@@ -216,6 +249,9 @@ export function ServerTerminal({
 }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
+  const server = useServer(uuid)
+  const serverCpuPercent = server.data?.cpuPercent
+  const serverMemoryMb = server.data?.memoryMb
   const dark = useDocumentDark()
   const [settings, setSettings] = useState<TerminalSettings>(() =>
     loadTerminalSettings()
@@ -230,6 +266,8 @@ export function ServerTerminal({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [hasLogs, setHasLogs] = useState(false)
+  const [stats, setStats] = useState<LiveStats | null>(null)
+  const [dashboardCollapsed, setDashboardCollapsed] = useState(false)
   const [touchMenu, setTouchMenu] = useState<TerminalTouchMenuState | null>(
     null
   )
@@ -758,6 +796,11 @@ export function ServerTerminal({
                   (line) => `\x1b[31m${line}\x1b[0m`
                 )
               )
+            } else if (message.event === "server:stats") {
+              const next = parseLiveStats(message.data)
+              if (next) {
+                setStats(next)
+              }
             } else if (message.event === "server:status") {
               const rawStatus =
                 message.data && typeof message.data === "object"
@@ -1090,10 +1133,25 @@ export function ServerTerminal({
   return (
     <>
       <div
+        className={cn(
+          "flex w-full flex-col gap-4",
+          fullscreen && "fixed inset-0 z-40 overflow-y-auto p-4"
+        )}
+      >
+        <ConsoleDashboard
+        status={status}
+        stats={stats}
+        cpuAllocation={serverCpuPercent}
+        memoryLimitMb={serverMemoryMb}
+        collapsed={dashboardCollapsed}
+        onToggle={() => setDashboardCollapsed((value) => !value)}
+      />
+
+      <div
         ref={rootRef}
         className={cn(
           "flex w-full flex-col overflow-hidden rounded-xl border transition-colors",
-          fullscreen && "fixed inset-0 z-40 rounded-none border-0"
+          fullscreen && "h-full rounded-xl border-0"
         )}
         style={{
           height: fullscreen ? undefined : settings.height,
@@ -1267,6 +1325,7 @@ export function ServerTerminal({
           </Button>
         </div>
       </div>
+  </div>
 
       {touchMenu?.open && (
         <div
