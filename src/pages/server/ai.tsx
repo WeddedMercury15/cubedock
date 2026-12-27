@@ -27,13 +27,10 @@ import {
   PanelLeftOpenIcon,
   PlusIcon,
   RefreshCwIcon,
-  ShieldAlertIcon,
   SquareIcon,
   WrenchIcon,
-  CircleXIcon,
   ClockIcon,
   GlobeIcon,
-  LoaderCircleIcon,
   MessageCircleQuestionIcon,
   NetworkIcon,
   PuzzleIcon,
@@ -42,7 +39,6 @@ import {
   TerminalIcon,
   Trash2Icon,
   Undo2Icon,
-  UserIcon,
   XIcon,
 } from "lucide-react"
 import ReactMarkdown from "react-markdown"
@@ -54,6 +50,10 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empt
 import { Button } from "@/components/ui/button"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  CodeBlock,
+  CodeBlockContent,
+} from "@/components/ui/code-block"
 import {
   Dialog,
   DialogContent,
@@ -77,7 +77,6 @@ import {
 } from "@/components/ui/input-group"
 import {
   Message,
-  MessageAvatar,
   MessageContent,
   MessageFooter,
 } from "@/components/ui/message"
@@ -111,7 +110,6 @@ import {
   TraceCollapsible,
   TraceCollapsibleContent,
   TraceCollapsibleTrigger,
-  TraceDescription,
   TraceIcon,
   TraceLine,
   TraceTitle,
@@ -250,9 +248,7 @@ function agentMessagesToChat(messages: AIMessage[]) {
   return items
 }
 
-// Compact trace line in the style of coding agents (Claude Code / Codex /
-// Cursor): icon + human label + one-line argument summary + status. Expand
-// for the raw payload; no bordered card and no per-call avatar.
+// Tool calls follow the shadcn Tool pattern, built from Trace and CodeBlock.
 const TOOL_SUMMARY_KEYS = [
   "command",
   "cmd",
@@ -304,15 +300,6 @@ function toolGlyph(name: string) {
   return <WrenchIcon />
 }
 
-function formatToolValue(value: unknown): string {
-  if (typeof value === "string") return value
-  try {
-    return JSON.stringify(value, null, 2)
-  } catch {
-    return String(value)
-  }
-}
-
 function ToolCallCard({
   call,
   label,
@@ -320,89 +307,42 @@ function ToolCallCard({
   call: AIToolCall
   label: (key: string, fallback?: string) => string
 }) {
-  const [open, setOpen] = useState(false)
   const safeName = typeof call.name === "string" ? call.name : "tool"
   const title = label(`server.ai.toolNames.${safeName}`, safeName)
-  const statusText = label(`server.ai.toolStatus.${call.status}`, String(call.status))
-  const summary = toolInputSummary(call.input) || call.message
-  const hasDetail = Boolean(
-    call.message || call.input != null || call.output || call.error
+  const statusText = label(
+    `server.ai.toolStatus.${call.status}`,
+    String(call.status)
   )
+  const summary = toolInputSummary(call.input) || call.message
+  const heading = [statusText, title, summary].filter(Boolean).join(" ")
+  const hasOutput = Boolean(call.output || call.error)
   const traceStatus =
     call.status === "error"
       ? "error"
       : call.status === "completed"
         ? undefined
-        : call.status
+        : "running"
 
   const line = (
-    <TraceLine status={traceStatus} className="w-full">
+    <TraceLine status={traceStatus}>
       <TraceIcon>{toolGlyph(safeName)}</TraceIcon>
-      <TraceTitle>{title}</TraceTitle>
-      {summary && (
-        <TraceDescription className="min-w-0 shrink truncate">
-          {summary}
-        </TraceDescription>
-      )}
-      <span className="sr-only">{statusText}</span>
-      <TraceIcon className="ml-auto">
-        {call.status === "completed" ? (
-          <CheckIcon />
-        ) : call.status === "error" ? (
-          <CircleXIcon />
-        ) : (
-          <LoaderCircleIcon className="animate-spin" />
-        )}
-      </TraceIcon>
+      <TraceTitle>{heading}</TraceTitle>
     </TraceLine>
   )
 
-  if (!hasDetail) {
+  if (!hasOutput) {
     return line
   }
 
   return (
-    <TraceCollapsible open={open} onOpenChange={setOpen}>
-      <TraceCollapsibleTrigger
-        className="w-full"
-        aria-label={`${title} · ${statusText}`}
-      >
-        {line}
-      </TraceCollapsibleTrigger>
+    <TraceCollapsible>
+      <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
-        <div className="flex flex-col gap-3">
-          {call.message && <p className="text-sm">{call.message}</p>}
-          {call.input != null && (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {label("server.ai.toolDetail.input", "Input")}
-              </span>
-              <pre className="max-h-60 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-xs whitespace-pre-wrap break-all">
-                {formatToolValue(call.input)}
-              </pre>
-            </div>
-          )}
-          {call.output && (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {label("server.ai.toolDetail.output", "Output")}
-              </span>
-              <pre className="max-h-60 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-xs whitespace-pre-wrap break-all">
-                {call.output}
-              </pre>
-            </div>
-          )}
-          {call.error && (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-destructive">
-                {label("server.ai.toolDetail.error", "Error")}
-              </span>
-              <pre className="max-h-60 overflow-auto rounded-md bg-destructive/10 p-2 font-mono text-xs whitespace-pre-wrap break-all text-destructive">
-                {call.error}
-              </pre>
-            </div>
-          )}
-        </div>
+        <CodeBlock size="sm">
+          <CodeBlockContent wrap className="max-h-64">
+            {call.error || call.output}
+          </CodeBlockContent>
+        </CodeBlock>
       </TraceCollapsibleContent>
     </TraceCollapsible>
   )
@@ -1657,11 +1597,8 @@ export function ServerAiPage() {
                               scrollAnchor
                             >
                               <Message align="end">
-                                <MessageAvatar>
-                                  <UserIcon className="size-4" />
-                                </MessageAvatar>
                                 <MessageContent>
-                                  <Bubble align="end" variant="default">
+                                  <Bubble align="end" variant="muted">
                                     <BubbleContent className="whitespace-pre-wrap">
                                       {text}
                                     </BubbleContent>
@@ -1732,19 +1669,15 @@ export function ServerAiPage() {
                               key={
                                 item.id ?? `${message.id ?? index}-${cursor}`
                               }
-                              className="flex flex-col gap-2.5"
+                              className="flex flex-col gap-3"
                             >
-                              <Bubble align="start" variant="ghost">
-                                <BubbleContent>
-                                  <div className="markdown gap-2 text-sm leading-6">
-                                    <ReactMarkdown
-                                      remarkPlugins={[remarkGfm]}
-                                    >
-                                      {text}
-                                    </ReactMarkdown>
-                                  </div>
-                                </BubbleContent>
-                              </Bubble>
+                              <div className="markdown gap-2 text-sm leading-6">
+                                <ReactMarkdown
+                                  remarkPlugins={[remarkGfm]}
+                                >
+                                  {text}
+                                </ReactMarkdown>
+                              </div>
                               {item.createdAt && (
                                 <MessageFooter>
                                   {formatDateTime(item.createdAt)}
@@ -1762,10 +1695,7 @@ export function ServerAiPage() {
                             messageId={message.id ?? String(index)}
                           >
                             <Message align="start">
-                              <MessageAvatar>
-                                <BotIcon className="size-4" />
-                              </MessageAvatar>
-                              <MessageContent className="min-w-0 max-w-full">
+                              <MessageContent className="gap-3">
                                 {parts}
                               </MessageContent>
                             </Message>
@@ -1792,10 +1722,7 @@ export function ServerAiPage() {
                         return (
                           <MessageScrollerItem messageId="streaming-reply">
                             <Message align="start">
-                              <MessageAvatar>
-                                <BotIcon className="size-4" />
-                              </MessageAvatar>
-                              <MessageContent className="min-w-0 max-w-full">
+                              <MessageContent className="gap-3">
                                 {liveCalls.length > 0 && (
                                   <Trace>
                                     {liveCalls.map((call) => (
@@ -1812,36 +1739,30 @@ export function ServerAiPage() {
                                   </Trace>
                                 )}
                                 {hasText && (
-                                  <Bubble align="start" variant="ghost">
-                                    <BubbleContent>
-                                      <div className="text-sm leading-6">
-                                        <ReactMarkdown
-                                          remarkPlugins={[remarkGfm]}
-                                          components={{
-                                            p: ({ children }) => (
-                                              <span>{children}</span>
-                                            ),
-                                          }}
-                                        >
-                                          {stream.text}
-                                        </ReactMarkdown>
-                                        {stream.isStreaming && (
-                                          <span className="ml-0.5 inline-block animate-caret-blink">
-                                            ▋
-                                          </span>
-                                        )}
-                                      </div>
-                                    </BubbleContent>
-                                  </Bubble>
+                                  <div className="text-sm leading-6">
+                                    <ReactMarkdown
+                                      remarkPlugins={[remarkGfm]}
+                                      components={{
+                                        p: ({ children }) => (
+                                          <span>{children}</span>
+                                        ),
+                                      }}
+                                    >
+                                      {stream.text}
+                                    </ReactMarkdown>
+                                    {stream.isStreaming && (
+                                      <span className="ml-0.5 inline-block animate-caret-blink">
+                                        ▋
+                                      </span>
+                                    )}
+                                  </div>
                                 )}
                                 {awaitingReply && !hasText && (
-                                  <Bubble align="start" variant="muted">
-                                    <BubbleContent className="flex items-center gap-2 text-muted-foreground">
-                                      <span className="shimmer">
-                                        {t("server.ai.thinking")}
-                                      </span>
-                                    </BubbleContent>
-                                  </Bubble>
+                                  <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    <span className="shimmer">
+                                      {t("server.ai.thinking")}
+                                    </span>
+                                  </p>
                                 )}
                               </MessageContent>
                             </Message>
@@ -1851,10 +1772,7 @@ export function ServerAiPage() {
                       {pendingEscalation && (
                         <MessageScrollerItem messageId="escalation-confirm">
                           <Message align="start">
-                            <MessageAvatar>
-                              <HeadsetIcon className="size-4" />
-                            </MessageAvatar>
-                            <MessageContent className="min-w-0 max-w-full">
+                            <MessageContent className="gap-3">
                               <div className="flex flex-col gap-2 rounded-lg border px-3 py-2.5">
                                 <p className="text-sm font-medium">
                                   {t("server.ai.escalate.confirmCard.title")}
@@ -1916,10 +1834,7 @@ export function ServerAiPage() {
                       {pendingPermission && (
                         <MessageScrollerItem messageId="ai-permission-request">
                           <Message align="start">
-                            <MessageAvatar>
-                              <ShieldAlertIcon className="size-4" />
-                            </MessageAvatar>
-                            <MessageContent className="min-w-0 max-w-full">
+                            <MessageContent className="gap-3">
                               <div className="flex flex-col gap-3 rounded-lg border border-warning/50 bg-warning/5 px-3 py-3">
                                 <div className="flex flex-col gap-1">
                                   <p className="text-sm font-medium">
@@ -1987,10 +1902,7 @@ export function ServerAiPage() {
                       {pendingQuestion && (
                         <MessageScrollerItem messageId="ask-user-question">
                           <Message align="start">
-                            <MessageAvatar>
-                              <BotIcon className="size-4" />
-                            </MessageAvatar>
-                            <MessageContent className="min-w-0 max-w-full">
+                            <MessageContent className="gap-3">
                               <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 px-3 py-3">
                                 <p className="text-sm font-medium">
                                   {pendingQuestion.question}

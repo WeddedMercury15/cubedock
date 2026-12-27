@@ -3110,10 +3110,10 @@
         "sendFailed": "Failed to send decision"
       },
       "toolStatus": {
-        "pending": "preparing",
-        "running": "running",
-        "completed": "done",
-        "error": "incomplete"
+        "pending": "Preparing",
+        "running": "Running",
+        "completed": "Ran",
+        "error": "Failed to run"
       },
       "toolNames": {
         "server_status": "Check server status",

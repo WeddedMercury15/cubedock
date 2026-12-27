@@ -6,11 +6,14 @@ import {
   ArrowUpIcon,
   CalendarClockIcon,
   CheckIcon,
+  FileIcon,
   HardDriveIcon,
   RocketIcon,
   ServerIcon,
   SparklesIcon,
+  TerminalIcon,
   Undo2Icon,
+  WrenchIcon,
 } from "lucide-react"
 
 import { ErrorState, LoadingState } from "@/components/page-state"
@@ -22,6 +25,7 @@ import {
 } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import {
   Card,
   CardContent,
@@ -29,7 +33,30 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  CodeBlock,
+  CodeBlockContent,
+} from "@/components/ui/code-block"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group"
+import {
+  Message,
+  MessageContent,
+} from "@/components/ui/message"
 import { Marquee } from "@/components/ui/marquee"
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace"
 import { useSite } from "@/hooks/use-site"
 import { assetUrl } from "@/lib/api/client"
 import { useI18n } from "@/i18n"
@@ -210,10 +237,6 @@ export function HomePage() {
               {t("home.aiSectionDescription")}
             </p>
           </div>
-          <Button variant="ghost" size="sm" render={<Link to="/help" />}>
-            {t("home.aiCta")}
-            <ArrowRightIcon data-icon="inline-end" />
-          </Button>
         </div>
 
         <AiRunTranscript />
@@ -578,84 +601,129 @@ function AiRunTranscript() {
             {t("home.aiSessionSummary")}
           </span>
         </div>
-        <span
-          className={
-            "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors " +
-            (finished ? "text-foreground" : "text-muted-foreground/40")
-          }
+        <Button
+          variant="outline"
+          size="sm"
+          title={t("server.ai.undo.headerHint")}
+          disabled={!finished}
+          className="shrink-0"
         >
-          <Undo2Icon className="size-3.5" />
-          {t("server.ai.rollback")}
-        </span>
+          <Undo2Icon />
+          <span className="hidden sm:inline">
+            {t("server.ai.undo.headerButton")}
+          </span>
+        </Button>
       </div>
 
-      <div className="flex min-h-[19rem] flex-col gap-3 p-4">
+      <div className="flex min-h-[19rem] flex-col gap-3 px-4 py-4">
         {submitted && (
-          <div className="ml-auto max-w-[85%] animate-in rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-primary-foreground duration-300 fade-in slide-in-from-bottom-1">
-            {prompt}
-          </div>
-        )}
-
-        {submitted && !finished && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="size-1.5 animate-pulse rounded-full bg-foreground/40" />
-            {t("server.ai.thinking")}
-          </div>
+          <Message align="end">
+            <MessageContent>
+              <Bubble align="end" variant="muted">
+                <BubbleContent className="whitespace-pre-wrap">
+                  {prompt}
+                </BubbleContent>
+              </Bubble>
+            </MessageContent>
+          </Message>
         )}
 
         {revealed >= 2 && (
-          <div className="mr-auto flex w-fit max-w-[92%] animate-in flex-col gap-2.5 rounded-2xl rounded-bl-md border bg-muted/40 px-3.5 py-2.5 text-sm duration-300 fade-in slide-in-from-bottom-1">
-            <p>{t("home.aiAssistant1")}</p>
-            {revealed >= 3 && (
-              <ToolRow
-                label={t("home.aiToolRead")}
-                arg="logs/latest.log"
-                result={t("home.aiToolReadResult")}
-              />
-            )}
-            {revealed >= 4 && (
-              <ToolRow
-                label={t("home.aiToolConfig")}
-                arg="EssentialsX/config.yml"
-                result={t("home.aiToolConfigResult")}
-              />
-            )}
-            {revealed >= 5 && (
-              <ToolRow
-                label={t("home.aiToolRestart")}
-                arg="essentialsx"
-                result={t("home.aiToolRestartResult")}
-              />
-            )}
-            {revealed >= 6 && <p>{t("home.aiAssistant2")}</p>}
-          </div>
+          <Message align="start">
+            <MessageContent className="gap-3">
+              <p className="text-sm leading-6">
+                {t("home.aiAssistant1")}
+              </p>
+              {revealed >= 3 && (
+                <Trace>
+                  {[
+                    {
+                      icon: <FileIcon />,
+                      title: t("home.aiToolRead"),
+                      description: t("home.aiToolReadResult"),
+                    },
+                    {
+                      icon: <WrenchIcon />,
+                      title: t("home.aiToolConfig"),
+                      description: t("home.aiToolConfigResult"),
+                    },
+                    {
+                      icon: <TerminalIcon />,
+                      title: t("home.aiToolRestart"),
+                      description: t("home.aiToolRestartResult"),
+                    },
+                  ]
+                    .slice(0, revealed - 2)
+                    .map((tool) => (
+                      <TraceCollapsible key={tool.title}>
+                        <TraceCollapsibleTrigger>
+                          <TraceLine>
+                            <TraceIcon>{tool.icon}</TraceIcon>
+                            <TraceTitle>
+                              {t("server.ai.toolStatus.completed")} {tool.title}
+                            </TraceTitle>
+                          </TraceLine>
+                        </TraceCollapsibleTrigger>
+                        <TraceCollapsibleContent>
+                          <CodeBlock size="sm">
+                            <CodeBlockContent wrap className="max-h-64">
+                              {tool.description}
+                            </CodeBlockContent>
+                          </CodeBlock>
+                        </TraceCollapsibleContent>
+                      </TraceCollapsible>
+                    ))}
+                </Trace>
+              )}
+              {revealed >= 6 && (
+                <p className="text-sm leading-6">
+                  {t("home.aiAssistant2")}
+                </p>
+              )}
+              {!finished && (
+                <p className="text-sm text-muted-foreground">
+                  <span className="shimmer">{t("server.ai.thinking")}</span>
+                </p>
+              )}
+            </MessageContent>
+          </Message>
+        )}
+        {submitted && revealed < 2 && (
+          <Message align="start">
+            <MessageContent className="gap-3">
+              <p className="text-sm text-muted-foreground">
+                <span className="shimmer">{t("server.ai.thinking")}</span>
+              </p>
+            </MessageContent>
+          </Message>
         )}
       </div>
 
-      <div className="border-t p-3">
-        <div className="flex items-center gap-2 rounded-lg border px-3 py-2">
-          <span className="min-w-0 flex-1 truncate text-sm">
-            {submitted ? (
-              <span className="text-muted-foreground/50">
-                {t("server.ai.placeholder")}
-              </span>
-            ) : (
-              <>
-                <span className="text-foreground">
-                  {prompt.slice(0, typed)}
-                </span>
-                <span className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse bg-foreground/60" />
-              </>
-            )}
-          </span>
-          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
-            <ArrowUpIcon className="size-4" />
-          </span>
-        </div>
-        <p className="mt-1.5 text-[11px] text-muted-foreground/60">
-          {t("server.ai.inputHint")}
-        </p>
-      </div>
+      <form
+        className="border-t px-3 py-3"
+        onSubmit={(event) => event.preventDefault()}
+      >
+        <InputGroup>
+          <InputGroupTextarea
+            readOnly
+            rows={1}
+            value={submitted ? "" : prompt.slice(0, typed)}
+            placeholder={t("server.ai.placeholder")}
+            className="max-h-40 px-3 py-2.5"
+          />
+          <InputGroupAddon align="block-end" className="pb-2">
+            <InputGroupButton
+              type="submit"
+              size="icon-sm"
+              variant="default"
+              className="ml-auto rounded-full"
+              aria-label={t("server.ai.send")}
+            >
+              <ArrowUpIcon />
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      </form>
     </div>
   )
 }
@@ -689,30 +757,5 @@ function ReviewCard({
         </div>
       </figcaption>
     </figure>
-  )
-}
-
-function ToolRow({
-  label,
-  arg,
-  result,
-}: {
-  label: string
-  arg: string
-  result: string
-}) {
-  return (
-    <div className="flex animate-in items-start gap-2 duration-200 fade-in">
-      <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-        <CheckIcon className="size-3" />
-      </span>
-      <div className="min-w-0 font-mono text-[11px] leading-relaxed">
-        <p className="text-foreground">
-          {label}
-          <span className="text-muted-foreground"> {arg}</span>
-        </p>
-        <p className="text-muted-foreground">⎿ {result}</p>
-      </div>
-    </div>
   )
 }
